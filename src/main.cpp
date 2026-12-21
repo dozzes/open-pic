@@ -1,16 +1,17 @@
-#include "config.h"
-#include "use_lua.h"
-#include "bind_to_lua.h"
-#include "io_utilities.h"
-#include "particles.h"
-#include "grid.h"
-#include "simulate.h"
-
-#include <boost/format.hpp>
+#include "config/config.h"
+#include "lua/use_lua.h"
+#include "lua/bind_to_lua.h"
+#include "io/io_utilities.h"
+#include "particles/particles.h"
+#include "grid/grid.h"
+#include "core/simulate.h"
+#include <fmt/core.h>
 
 int main(int argc, char* argv[])
 {
     print_header();
+
+    auto& lua = get_lua_state();
 
     // grid and particles objects
     Particles particles;
@@ -27,7 +28,7 @@ int main(int argc, char* argv[])
         }
 
         std::cout << "\nRun configuration script: \"" << argv[1] << "\" ...\n\n";
-        if (!bind_to_lua(argv[1], grid, particles))
+        if (!bind_to_lua(lua, argv[1], grid, particles))
         {
             std::cerr << "\nLua script running failed.";
             std::cerr << "\nPress any key to exit ...";
@@ -53,13 +54,13 @@ int main(int argc, char* argv[])
 
         PIC::Config::logger() << "\nRun time: " << run_time << " sec.\nFinished!";
     }
-    catch (luabind::error& e)
+    catch (const sol::error& e)
     {
-        UseLua lua; // Lua interpreter
+        auto& lua = get_lua_state();
         log(lua_tostring(lua, -1), true);
         log(e.what(), true);
     }
-    catch (std::exception& e)
+    catch (const std::exception& e)
     {
         log(e.what(), true);
     }
