@@ -286,6 +286,7 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "Spitzer_Te_ref", &Config::Parameters::Spitzer_Te_ref,
         "body_resistivity", &Config::Parameters::body_resistivity,
         "wall_resistivity", &Config::Parameters::wall_resistivity,
+        "open_resistivity", &Config::Parameters::open_resistivity,
         "hyper_resistivity", &Config::Parameters::hyper_resistivity,
         "Te_isothermal", &Config::Parameters::Te_isothermal,
         "momentum_conserving_E", &Config::Parameters::momentum_conserving_E,

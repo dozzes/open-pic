@@ -236,7 +236,7 @@ a browser.
 | `sim/tasks/` | simulation and verification cases, one `main.lua` each |
 | `sim/lib/` | Lua modules shared by the cases |
 | `docs/` | the verification page |
-| `tools/` | scripts that run the verification cases and build the verification page |
+| `tools/` | scripts that run the verification cases, compute their reference solutions and build the verification page |
 
 ## License
 

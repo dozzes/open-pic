@@ -10,16 +10,18 @@ FUNCTIONS
    radial_velocity(V, R, cx, cy, cz)    -> velocity function of a self-similar expansion V*r/R
    inflow_x{...}                        -> injector of a flow entering through the x = x_min plane
    gaussian(seed)                       -> generator of normal deviates (Box-Muller, own seed)
-   quiet_maxwellian(h, n, s, drift, seed, tubes) -> velocity function: the same stratified
-                                           set of n^3 velocities in every cell of size h
-                                           (one set per flux tube with tubes = {ny, nz})
+   quiet_maxwellian(h, n, s, drift, seed, tubes, focus) -> velocity function: the same
+                                           stratified set of n^3 velocities in every cell of
+                                           size h (one set per flux tube with tubes = {ny, nz};
+                                           weighted, denser near v_x = 0, with focus)
    maxwellian(vth, seed, drift)         -> velocity function: drifting Maxwellian, thermal speed
                                            vth = sqrt(k T / m) per component
 
 NOTES
    Particles are placed at x = x1 + (i + 1/2)*d. A lattice with spacing h/N
    gives an exactly uniform charge density with the CIC kernel ("quiet start"),
-   so a uniform plasma has no initial noise. A particle carries ni = dens*d^3 ions.
+   so a uniform plasma has no initial noise. A particle carries ni = dens*d^3 ions,
+   times the fourth value of the velocity function if it returns one (a weight).
 
    The engine keeps particles only in cells 1..n-2: [h, (n-1)*h) along each axis.
 ]]
@@ -43,7 +45,8 @@ end
    o.d               lattice spacing (cm)
    o.x1..o.z2        box (default: the whole domain)
    o.keep(x, y, z)   optional: load only where it returns true
-   o.v               DblVector, or function(x, y, z) -> vx, vy, vz (default: at rest)
+   o.v               DblVector, or function(x, y, z) -> vx, vy, vz [, w] (default: at rest;
+                     w: optional weight, the particle carries w*dens*d^3 ions)
 ]]
 function P.lattice(o)
    local x1, x2, y1, y2, z1, z2 = P.domain(pic_grid)
@@ -71,11 +74,13 @@ function P.lattice(o)
          for k = 0, nz - 1 do
             local z = z1 + (k + 0.5)*d
             if o.keep == nil or o.keep(x, y, z) then
-               local v = v_const
+               local v, w = v_const, nil
                if v_func ~= nil then
-                  v = DblVector(v_func(x, y, z))
+                  local vx, vy, vz
+                  vx, vy, vz, w = v_func(x, y, z)
+                  v = DblVector(vx, vy, vz)
                end
-               pic_particles:add(o.group, DblVector(x, y, z), v, ni)
+               pic_particles:add(o.group, DblVector(x, y, z), v, ni*(w or 1.0))
                added = added + 1
             end
          end
@@ -257,15 +262,26 @@ end
    n^3 + 1 - i in tube T + 1 - t) takes the same v_perp and phase, so the
    whole set is symmetric under v_x -> -v_x (the waves going along +k and
    -k see the same resonant particles).
+
+   focus (optional, 0 <= focus < 1): a weighted set, denser near v_x = 0,
+   for a resonance there (the transit resonance of the mirror mode, for
+   example): the particle of rank s = (i - 1/2)/n^3 takes the quantile
+   p = s - focus/(2 pi) sin(2 pi (s - 1/2)) and the weight dp/ds =
+   1 - focus cos(2 pi (s - 1/2)), scaled to the mean 1, which the velocity
+   function returns as a fourth value (lattice multiplies the particle's ions
+   by it). The core |v_x| < ~0.5 s[1] then holds 1/(1 - focus) times more
+   particles. Mean and variance are scaled with the weights; the density is
+   still exactly uniform (the weights are periodic with the cell).
 ]]
-function P.quiet_maxwellian(h, n, s, drift, seed, tubes)
+function P.quiet_maxwellian(h, n, s, drift, seed, tubes, focus)
    local N = n*n*n
    local ty, tz = 1, 1
    if tubes ~= nil then ty, tz = tubes[1], tubes[2] end
    local T = ty*tz
-   local sets = {}
+   local sets, weights = {}, {}
    for t = 1, T do
       local u = { {}, {}, {} }
+      local w = {}
       for i = 1, N do
          -- the particle of the mirror quantile (rank N + 1 - i in tube
          -- T + 1 - t) gets the same v_perp and phase: the whole set is
@@ -275,19 +291,38 @@ function P.quiet_maxwellian(h, n, s, drift, seed, tubes)
          local q = (radical_inverse(ip, 2) + (tp - 1)/T) % 1.0
          local vperp = math.sqrt(-2.0*math.log(1.0 - q))
          local phi = 2.0*math.pi*((radical_inverse(ip, 3) + (tp - 1)*0.6180339887498949) % 1.0)
-         u[1][i] = inverse_normal(((i - 1)*T + t - 0.5)/(N*T))
+         local p = ((i - 1)*T + t - 0.5)/(N*T)
+         if focus ~= nil then
+            w[i] = 1.0 - focus*math.cos(2.0*math.pi*(p - 0.5))
+            p = p - focus/(2.0*math.pi)*math.sin(2.0*math.pi*(p - 0.5))
+         end
+         u[1][i] = inverse_normal(p)
          u[2][i] = vperp*math.cos(phi)
          u[3][i] = vperp*math.sin(phi)
       end
-      for c = 1, 3 do
-         local m, v = 0.0, 0.0
-         for i = 1, N do m = m + u[c][i] end
-         m = m/N
-         for i = 1, N do v = v + (u[c][i] - m)^2 end
-         v = math.sqrt(v/N)
-         for i = 1, N do u[c][i] = (u[c][i] - m)/v*s[c] end
+      if focus == nil then
+         for c = 1, 3 do
+            local m, v = 0.0, 0.0
+            for i = 1, N do m = m + u[c][i] end
+            m = m/N
+            for i = 1, N do v = v + (u[c][i] - m)^2 end
+            v = math.sqrt(v/N)
+            for i = 1, N do u[c][i] = (u[c][i] - m)/v*s[c] end
+         end
+      else
+         local W = 0.0
+         for i = 1, N do W = W + w[i] end
+         for i = 1, N do w[i] = w[i]*N/W end
+         for c = 1, 3 do
+            local m, v = 0.0, 0.0
+            for i = 1, N do m = m + w[i]*u[c][i] end
+            m = m/N
+            for i = 1, N do v = v + w[i]*(u[c][i] - m)^2 end
+            v = math.sqrt(v/N)
+            for i = 1, N do u[c][i] = (u[c][i] - m)/v*s[c] end
+         end
       end
-      sets[t] = u
+      sets[t], weights[t] = u, w
    end
    -- the lattice site -> velocity map: a shuffle (Fisher-Yates, Park-Miller)
    local slot = {}
@@ -311,6 +346,14 @@ function P.quiet_maxwellian(h, n, s, drift, seed, tubes)
       local cy = (math.floor(y/h + 1e-9) - 1) % ty
       local cz = (math.floor(z/h + 1e-9) - 1) % tz
       return 1 + cy + ty*cz
+   end
+   if focus ~= nil then
+      return function(x, y, z)
+         local k = slot[1 + local_index(x) + n*(local_index(y) + n*local_index(z))]
+         local t = tube(y, z)
+         local u = sets[t]
+         return dx + u[1][k], dy + u[2][k], dz + u[3][k], weights[t][k]
+      end
    end
    return function(x, y, z)
       local k = slot[1 + local_index(x) + n*(local_index(y) + n*local_index(z))]

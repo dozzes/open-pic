@@ -263,6 +263,7 @@ ostream& operator<<(ostream& os, const Config::Parameters& params)
        << "\ntime_centered_push = " << params.time_centered_push
        << "\nbody_resistivity = " << params.body_resistivity
        << "\nwall_resistivity = " << params.wall_resistivity
+       << "\nopen_resistivity = " << params.open_resistivity
        << "\nhyper_resistivity = " << params.hyper_resistivity
        << "\nperiodic (x, y, z) = " << params.periodic_x << ", " << params.periodic_y << ", " << params.periodic_z
        << "\nreflect low (x, y, z) = " << params.reflect_x_low << ", " << params.reflect_y_low << ", " << params.reflect_z_low

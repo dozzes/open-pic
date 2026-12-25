@@ -401,6 +401,24 @@ static bool near_reflect_wall(index_t x, index_t y, index_t z, index_t nx, index
     return false;
 }
 
+// Cell (x, y, z) lies within `layers` cells of an open face: one that is
+// neither periodic nor reflecting.
+static bool near_open_face(index_t x, index_t y, index_t z, index_t nx, index_t ny, index_t nz, index_t layers)
+{
+    const auto& p = Config::parameters();
+    const index_t c[3] = { x, y, z }, n[3] = { nx, ny, nz };
+    const bool per[3] = { p.periodic_x, p.periodic_y, p.periodic_z };
+    const bool lo[3] = { p.reflect_x_low, p.reflect_y_low, p.reflect_z_low };
+    const bool hi[3] = { p.reflect_x_high, p.reflect_y_high, p.reflect_z_high };
+    for (int a = 0; a < 3; ++a)
+    {
+        if (per[a]) continue;
+        if (!lo[a] && c[a] <= layers) return true;
+        if (!hi[a] && c[a] + layers + 1 >= n[a]) return true;
+    }
+    return false;
+}
+
 void update_spitzer_coefficients(Grid& grid)
 {
     print_tm("update_spitzer_coefficients");
@@ -413,6 +431,7 @@ void update_spitzer_coefficients(Grid& grid)
     const double eta_ceil  = base_eta * 100.0;
     const double body_eta  = Config::parameters().body_resistivity;
     const double wall_eta  = Config::parameters().wall_resistivity;
+    const double open_eta  = Config::parameters().open_resistivity;
 
     const index_t nx = grid.size_x();
     const index_t ny = grid.size_y();
@@ -452,6 +471,12 @@ void update_spitzer_coefficients(Grid& grid)
         // faster where n is low; it is stable with periodic boundaries).
         if (wall_eta > cell.eta && near_reflect_wall(x, y, z, nx, ny, nz, 3))
             cell.eta = wall_eta;
+
+        // The same at open faces: the zero-gradient copy there feeds a
+        // grid-scale Hall mode as well; it grows fastest where the density
+        // sits on the Local_CFL floor (thin downstream plasma).
+        if (open_eta > cell.eta && near_open_face(x, y, z, nx, ny, nz, 3))
+            cell.eta = open_eta;
     }
 }
 
@@ -972,7 +997,11 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     // density below which it fails:
     //   Alfven:   V_A tau/2 < h/sqrt(1.5)
     //   whistler: omega_max tau/2 < 2/1.5, omega_max = K^2 c B/(4 pi e n),
-    //             K^2 <= 12/h^2 (the Yee curl-curl symbol)
+    //             K^2 = 4/h^2: the fastest whistler of the discrete Hall
+    //             operator, B along a grid axis at k = (pi/h, 0, 0); the
+    //             face averages of J vanish at k h = pi, so the grid corner
+    //             of the continuum estimate k_par k <= 12/h^2 carries none
+    //             (04_VERIFICATION/WHISTLER_SUBSTEPS)
     // With h ~ di the whistler limit is the stricter one; the Alfven one
     // alone let the strong field next to a planet dipole blow up in the
     // first steps. Never below dens_cutoff, as for Min_Density.
@@ -981,8 +1010,10 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     // half step, so on the half-step sequence B is advanced by explicit
     // Euler over tau. For an undamped wave that grows by 1 + (omega tau)^2
     // per step at any tau; the cell resistivity damps it by D K^2 tau,
-    // D = c^2 eta/(4 pi). The grid-scale whistler (K^2 = 12/h^2) is damped
-    // when omega^2 tau < 2 D K^2, i.e. above the density
+    // D = c^2 eta/(4 pi), by D s^2 tau for a mode of Laplacian symbol s^2.
+    // Every grid whistler is damped when omega^2 tau < 2 D s^2; over all
+    // modes and directions of B, max omega^2/s^2 = K^2 (c B/(4 pi e n))^2
+    // with the same K^2 = 4/h^2 (B along an axis), i.e. above the density
     //   n = K c B sqrt(tau) / (4 pi e sqrt(2 D)).
     // Only when the run sets a resistivity: an eta set by hand far below it
     // (a test holding the field) would demand an unbounded density.
@@ -995,12 +1026,12 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     const int n_sub = Config::parameters().field_substeps;
     const double alfven_dens   = 1.5*B*B*tau_2*tau_2/(4*pi*h*h*mp);
     double whistler_dens = (n_sub > 0)
-        ? 1.5*12.0*c*B*(tau_2/n_sub)/(2.8*4*pi*Constants::e()*h*h)
-        : 1.5*12.0*c*B*tau_2/(8*pi*Constants::e()*h*h);
+        ? 1.5*4.0*c*B*(tau_2/n_sub)/(2.8*4*pi*Constants::e()*h*h)
+        : 1.5*4.0*c*B*tau_2/(8*pi*Constants::e()*h*h);
     if (n_sub <= 0 && Config::parameters().resistivity > 0.0 && cell.eta > 0.0)
     {
         const double D = c*c*cell.eta/(4*pi);
-        const double K = std::sqrt(12.0)/h;
+        const double K = 2.0/h;
         const double damped_dens = K*c*B*std::sqrt(2.0*tau_2)/(4*pi*Constants::e()*std::sqrt(2.0*D));
         whistler_dens = std::max(whistler_dens, damped_dens);
     }
@@ -1590,7 +1621,8 @@ void simulate(Grid& grid, Particles& particles)
             calc_electrons_velocity(grid);
             set_boundary_conditions("on_set_boundary_UE");
             if (Config::parameters().resistivity > 0.0 || Config::parameters().body_resistivity > 0.0
-                || Config::parameters().wall_resistivity > 0.0)
+                || Config::parameters().wall_resistivity > 0.0
+                || Config::parameters().open_resistivity > 0.0)
             {
                 update_spitzer_coefficients(grid);
             }
@@ -1639,7 +1671,8 @@ void simulate(Grid& grid, Particles& particles)
             // whenever a task gives one; with resistivity = 0 the cells keep the
             // eta the task script may have set itself.
             if (Config::parameters().resistivity > 0.0 || Config::parameters().body_resistivity > 0.0
-                || Config::parameters().wall_resistivity > 0.0)
+                || Config::parameters().wall_resistivity > 0.0
+                || Config::parameters().open_resistivity > 0.0)
             {
                 update_spitzer_coefficients(grid);
             }

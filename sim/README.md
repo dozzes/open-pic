@@ -47,12 +47,17 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | PARALLEL_WAVES | L / R wave frequencies vs the scheme dispersion |
 | WAVE_DISPERSION | L and R wave frequencies from k di << 1 to k di > 1 vs the hybrid dispersion |
 | ION_ACOUSTIC | ion-acoustic speed with isothermal electrons |
+| ION_LANDAU_DAMPING | ion acoustic wave with warm ions (Te = Ti): A(t) vs the exact linear Vlasov solution, frequency and damping rate vs the least-damped pole (`tools/ion_landau_theory.py`) |
 | ISOTHERMAL_CURL_FREE | the electron pressure field makes no B |
 | ION_BEAM_INSTABILITY | growth rate and frequency of the right-hand resonant ion beam instability vs linear theory |
 | ION_BEAM_NONRESONANT | growth rate and frequency of the non-resonant ion beam instability vs linear theory, momentum along B0 |
 | EMIC_INSTABILITY | growth rate and frequency of the ion-cyclotron instability (T_perp > T_par) vs linear theory, end state near marginal stability |
 | FIREHOSE_INSTABILITY | growth rate and frequency of the parallel firehose instability (T_par > T_perp) vs linear theory, end state near marginal stability |
 | GRID_ANISOTROPY | L and R waves along the grid diagonal: frequencies vs the same \|k\| along an axis (anisotropy within 3 %), no damping |
+| OBLIQUE_WAVES | oblique fast, Alfvén and slow eigenmodes in a periodic plane: frequencies vs the scheme dispersion and the Hall-MHD continuum, constant amplitudes |
+| CP_ALFVEN_NONLINEAR | a circularly polarised wave with dB = B0 (exact nonlinear solution): frequency, amplitude, uniform \|B\| and density, no harmonics, energy |
+| PARAMETRIC_DECAY | decay of a large-amplitude Alfvén pump into an ion acoustic and a backward Alfvén wave: growth rates and frequencies of the density modes vs the dispersion relation (`tools/parametric_decay_theory.py`), pump depletion |
+| MIRROR_INSTABILITY | growth rates of mirror modes at 63° to B0 (beta_par = 5, T_perp/T_par = 1.7; the parallel EMIC mode cannot grow in the box) vs hybrid kinetic linear theory (`tools/mirror_theory.py`; quiet start weighted toward the transit resonance v_par = 0), non-propagating, dB_par anticorrelated with n, anisotropy falls |
 | GEM_RECONNECTION | GEM challenge (Harris sheet, Birn et al. 2001): onset time, peak dpsi/dt vs the published hybrid runs, rate with upstream B and V_A, saturated flux, Hall quadrupole; localized eta at the X line (massless electrons give no other non-ideal E), hyper-resistivity against the 2h mode along B |
 | FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection stays fast with the guide field B0 |
 | SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot, overshoot, reflected ions |
@@ -63,7 +68,7 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | DIAMAGNETIC_CAVITY_3D | a dense cloud expanding at 0.8 VA into a magnetised background in 3D: the cavity across B stays within the energy bound (2/3)^(1/3) R_B, stretches along B and closes |
 | ORSZAG_TANG | the Orszag-Tang vortex: K and W vs a Hall-MHD reference (`tools/hall_mhd_reference.py --problem ot`), energy budget with Ohmic heat |
 | DECAYING_TURBULENCE | decaying 2.5D Alfvénic turbulence: K, W, the high-k share of the magnetic power and the shell spectrum vs a Hall-MHD reference (`--problem turb`) |
-| WHISTLER_SUBSTEPS | growth of every grid whistler per RK4 sub-step vs n ln\|R(iy)\|^2; the discrete w_max is 4/h^2 (B0 along an axis), not the 12/h^2 of `Local_CFL` |
+| WHISTLER_SUBSTEPS | growth of every grid whistler per RK4 sub-step vs n ln\|R(iy)\|^2; the discrete w_max is 4/h^2 (B0 along an axis), not the continuum 12/h^2; `Local_CFL` and the substep rule use 4/h^2 |
 | LOW_DENSITY_REGION | a rarefied slab: `GridThreshold.Local_CFL` raises the solver density and keeps it stable; with `Min_Density` the grid whistler runs away there |
 
 ## Running
@@ -122,6 +127,7 @@ Set on `pic_parameters` (see `src/config/config.h` for all of them).
 | `resistivity`, `Spitzer_Te_ref` | uniform (or Spitzer-scaled) resistivity; `plasma.cell_resistivity` gives a value per cell Reynolds number |
 | `body_resistivity` | lower bound of eta in solid cells and two layers round them |
 | `wall_resistivity` | lower bound of eta in the three layers of cells next to a reflecting wall: with little eta a grid mode grows from a zero-gradient wall (a warm plasma at rest runs away in ~20/Wci, faster where n is low; stable with periodic boundaries) |
+| `open_resistivity` | the same lower bound of eta in the three layers of cells next to an open face (not periodic, not reflecting): the zero-gradient copy there feeds a grid-scale Hall mode where the field leaves the box in thin plasma (OPEN_MAGNETOSPHERE: alpha = 2) |
 | `hyper_resistivity` | eta_h (s cm^2): E += -eta_h lap(J), so dB/dt = -(c^2 eta_h/4 pi) lap^2 B; damps grid-scale modes as k^4 and leaves k di ~ 1 almost untouched (`reconnection.resistivity` sets it from `alpha_h`, D = alpha_h VA h^3); 0 = off |
 | `Te_isothermal` | isothermal electrons at this Te (K): E gets -k Te grad(ln n)/e; `plasma.isothermal_electrons` |
 | `periodic_x/y/z` | periodic axis: period (n-2) h, ghost layers copy the opposite interior layer, particles wrap |
@@ -140,7 +146,7 @@ PERPENDICULAR_SHOCK).
 | module        | contents                                                                      |
 |---------------|-------------------------------------------------------------------------------|
 | `plasma`      | species and scales (`species`, `set_scales`), `steps`, `log`, `write_params`, `save_planes` (one x/y/z plane per save), `cell_resistivity`, `Te_of_beta`, `sound_speed`, `isothermal_electrons` |
-| `loading`     | `domain`, quiet `lattice` loading (constant or per-position velocity), `ball`/`ellipsoid` masks, `radial_velocity`, `inflow_x` injector, `gaussian` and `maxwellian` (private generator, reproducible) |
+| `loading`     | `domain`, quiet `lattice` loading (constant or per-position velocity), `ball`/`ellipsoid` masks, `radial_velocity`, `inflow_x` injector, `quiet_maxwellian` (the same stratified velocity set in every cell; optional flux tubes and weighting toward v_x = 0), `gaussian` and `maxwellian` (private generator, reproducible) |
 | `em_field`    | uniform fields, dipoles, `planet_dipole_imf` (divergence-free dipole + IMF, solid absorbing body), `from_potential`, `coil_potential`, `in_body` |
 | `callbacks`   | `install` (zero-gradient boundaries by default), `on_begin`, `on_end`, `on_moved` |
 | `monitor`     | `install` (max\|B\|, max/min NP, max\|UP\| to `monitor.txt`), `group_moments`, `time_step` (advection, sound, gyration and whistler limits) |
@@ -158,8 +164,9 @@ PERPENDICULAR_SHOCK).
   need damping: set `pic_parameters.resistivity =
   plasma.cell_resistivity(sp, h, 0.25)` (cell magnetic Reynolds number 4)
   in any case with strong compressions, and keep tau under the damped
-  whistler limit, tau Wci < 0.8 alpha/(6 (di/h)^3) for a warm plasma at rest
-  (KELVIN_HELMHOLTZ).
+  whistler limit, tau Wci < alpha/(2 (di/h)^3) for a warm plasma at rest
+  (max w^2/s^2 = 4 (di/h)^2 of the discrete scheme, the bound Local_CFL
+  uses; KELVIN_HELMHOLTZ keeps the older 0.8 alpha/(6 (di/h)^3)).
 * Where that eta is too large for the physics (a current sheet diffuses in
   ~lambda^2/D), use `field_substeps` instead: tau from the particles alone,
   n from the fastest grid whistler, n >= 1.5 w_max tau/(2 * 2.8) with
@@ -169,12 +176,13 @@ PERPENDICULAR_SHOCK).
   3 (di/h)^2 for B along a diagonal; measured in
   04_VERIFICATION/WHISTLER_SUBSTEPS, where n = 5 is the smallest stable n
   for an axis and n = 4 already lets that mode grow, as the bound
-  without the margin 1.5 predicts). The continuum estimate
-  12 (di/h)^2 (k_par k at the grid corner), still used by
-  `GridThreshold.Local_CFL`, is three times larger: safe, but it asks for
-  about four times the needed n. Add a small cell resistivity
+  without the margin 1.5 predicts; `GridThreshold.Local_CFL` uses the
+  same bound). The continuum estimate 12 (di/h)^2 (k_par k at the grid
+  corner) is three times larger and asks for about four times the needed
+  n. Add a small cell resistivity
   (alpha ~ 0.01) and, with reflecting walls, `wall_resistivity` (alpha
-  0.25). Even so a grid-scale mode grows at a field null
+  0.25); where a flow carries a strong field out through open faces,
+  `open_resistivity` (alpha 2). Even so a grid-scale mode grows at a field null
   (the centre of a current sheet) after some 40/Wci at alpha = 0.01, and
   sooner with less eta.
 * A 2h mode along B has zero whistler frequency in the discrete Hall term

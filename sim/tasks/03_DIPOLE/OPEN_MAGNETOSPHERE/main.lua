@@ -22,7 +22,8 @@
    against time.
 
    Electrons are cold; resistivity, the resistive layer round the body and
-   Local_CFL as in FLOW_ON_DIPOLE.
+   Local_CFL as in FLOW_ON_DIPOLE, and a resistive layer three cells thick
+   at the open faces (open_resistivity).
 
    Parameters: h = di, 61 x 41 x 41 cells, R = 4 h at x = 0.4 L, 8 particles
    per cell (quiet lattice, d = h/2); the run lasts the time the flow takes
@@ -99,6 +100,12 @@ pic_parameters.Spitzer_Te_ref = 0.0
 -- resistive layer two cells thick round it (cell Reynolds number 0.5, well
 -- inside the explicit diffusion limit h/(6 VA tau) ~ 9) keeps that stable.
 pic_parameters.body_resistivity = plasma.cell_resistivity(sp, h, 2.0)
+-- The open faces copy the fields outward (zero gradient); next to them a
+-- grid-scale Hall mode grows where the draped field leaves the box in thin
+-- plasma (behind the body, near the lateral faces): in a run twice as long
+-- the field there rose to 60 B0 and the run stopped. The same resistive
+-- layer in the three cells next to every open face damps it.
+pic_parameters.open_resistivity = plasma.cell_resistivity(sp, h, 2.0)
 plasma.set_scales(sp)
 
 plasma.write_params("lua_params.txt", {

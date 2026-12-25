@@ -21,8 +21,7 @@
    a 3 x 3 matrix with one zero eigenvalue (div B) and a pair +-i w, so w^2
    is the sum of its principal 2 x 2 minors. The averages factor c_j vanish
    for k_j h = pi, so the fastest mode is not the grid corner of the
-   continuum estimate w = k_par k = 12/h^2 (in di^2 Wci) used by
-   GridThreshold.Local_CFL and sim/README.md, but
+   continuum estimate w = k_par k = 12/h^2 (in di^2 Wci), but
       B0 along an axis:      w_max = 4/h^2 at k = (pi/h, 0, 0), w = 4 cos(phi)/h^2
                              for B0 tilted by phi < 37 deg in a grid plane
       B0 along (1, 1, 1):    w_max = 3/h^2 at k = (pi/2h)(1, 1, 1)
@@ -55,9 +54,10 @@
    ln|R(i y)|^2 within 2 % (not in the stable diagonal phase, where the
    projection keeps a constant div-B part); there the rms of dB over the
    box does not grow; the measured rates make n = 5 the smallest stable n
-   along an axis, as ceil(w_max tau/(2 * 2 sqrt(2))) says. Reported: the n the 12/h^2 bound with
-   the margin 1.5/2.8 of Local_CFL asks for (19), about four times the
-   needed one, i.e. that bound is safe but conservative.
+   along an axis, as ceil(w_max tau/(2 * 2 sqrt(2))) says. Reported: the n that
+   GridThreshold.Local_CFL and sim/README.md ask for with w = 4/h^2 and
+   the margin 1.5/2.8 (7, against the needed 5), and the 19 of the
+   continuum bound 12/h^2 that they used before.
 ]]
 
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
@@ -280,8 +280,9 @@ callbacks.on_end(verify.at_last_step(function()
    local n_min = math.ceil(wax*T/(2.0*math.sqrt(2.0)))
    verify.check_true(string.format("smallest stable n along an axis: n = 4 grows, n = 5 decays (theory %d)", n_min),
       n_min == 5 and (phases[1].g or -1) > 0.0 and (phases[2].g or 1) < 0.0)
-   local n_bound = math.ceil(1.5*(12.0/(hd*hd))*T/2.8)
-   verify.info(string.format("Local_CFL / README bound (w = 12/h^2, margin 1.5/2.8) asks for n = %d; " ..
-      "stable from n = %d along an axis and n = %d along the diagonal", n_bound, n_min,
+   local n_bound = math.ceil(1.5*(4.0/(hd*hd))*T/2.8)
+   local n_cont  = math.ceil(1.5*(12.0/(hd*hd))*T/2.8)
+   verify.info(string.format("Local_CFL / README bound (w = 4/h^2, margin 1.5/2.8) asks for n = %d " ..
+      "(continuum 12/h^2: %d); stable from n = %d along an axis and n = %d along the diagonal", n_bound, n_cont, n_min,
       math.ceil(wdg*T/(2.0*math.sqrt(2.0)))))
 end))

@@ -469,6 +469,148 @@ CASES = {
             },
         ],
     },
+    "OBLIQUE_WAVES": {
+        "title": "Oblique fast, Alfvén and slow waves",
+        "text": "Three eigenmodes of the linearized hybrid scheme (cold ions, isothermal electrons, Hall term) "
+                "propagating obliquely to B0 in a periodic plane: a fast, an Alfvén (shear, ion-cyclotron) and a "
+                "slow wave, loaded together with their full eigenvectors. Each mode is followed by its projection "
+                "on the eigenvector component with the largest amplitude. The frequency is the phase slope; it is "
+                "compared with the dispersion of the scheme and with the Hall-MHD continuum (a cubic in ω²). The "
+                "amplitudes must stay constant.",
+        "charts": [
+            {
+                "title": "Mode amplitudes",
+                "ylabel": "A(t) / A(0)", "xlabel": "t·Ωci",
+                "series": [
+                    {"file": "amplitudes", "x": "t_Wci", "y": "fast", "name": "fast", "slot": 1},
+                    {"file": "amplitudes", "x": "t_Wci", "y": "Alfven", "name": "Alfvén", "slot": 2},
+                    {"file": "amplitudes", "x": "t_Wci", "y": "slow", "name": "slow", "slot": 3},
+                ],
+            },
+            {
+                "title": "Frequencies",
+                "ylabel": "ω / Ωci", "xlabel": "mode (kx, ky) index",
+                "series": [
+                    {"file": "measured", "x": "mx", "y": "w", "name": "measured", "slot": 1, "style": "points"},
+                    {"file": "measured", "x": "mx", "y": "w_scheme", "name": "scheme", "slot": 2, "style": "points"},
+                    {"file": "measured", "x": "mx", "y": "w_continuum", "name": "Hall-MHD continuum", "slot": 3, "style": "points"},
+                ],
+                "mode": "nearest",
+                "note": "The checks table lists each mode with its frequencies.",
+            },
+        ],
+    },
+    "CP_ALFVEN_NONLINEAR": {
+        "title": "Finite-amplitude circularly polarized Alfvén wave",
+        "text": "A circularly polarized wave along B0 is an exact nonlinear solution of the hybrid equations "
+                "with cold ions: |δB| is uniform, so the magnetic pressure has no gradient and no harmonics or "
+                "density perturbation are driven. The wave is loaded with a large amplitude; it must keep its "
+                "amplitude and its dispersion-relation frequency, and the density and higher harmonics must stay "
+                "at the noise level.",
+        "charts": [
+            {
+                "title": "Amplitude and spurious modes",
+                "ylabel": "relative value", "xlabel": "t·Ωci", "ylog": True,
+                "series": [
+                    {"file": "amplitude", "x": "t_Wci", "y": "amp", "name": "wave amplitude A / A(0)", "slot": 1},
+                    {"file": "amplitude", "x": "t_Wci", "y": "harm_max", "name": "largest other harmonic / wave", "slot": 2},
+                    {"file": "amplitude", "x": "t_Wci", "y": "dn_max", "name": "max |δn| / n0", "slot": 3},
+                ],
+            },
+            {
+                "title": "Energy",
+                "ylabel": "W / W(0)", "xlabel": "t·Ωci",
+                "series": [{"file": "amplitude", "x": "t_Wci", "y": "W_total", "name": "total energy", "slot": 1}],
+            },
+        ],
+    },
+    "PARAMETRIC_DECAY": {
+        "title": "Parametric decay instability",
+        "text": "A large-amplitude circularly polarized Alfvén pump in a low-β plasma decays into a forward ion "
+                "acoustic wave and a backward Alfvén wave. The growth rates and frequencies of the density modes "
+                "near the fastest-growing wavenumber are compared with the kinetic-free dispersion relation of the "
+                "decay (tools/parametric_decay_theory.py); the pump depletes as the daughter waves grow.",
+        "charts": [
+            {
+                "title": "Density modes",
+                "ylabel": "|δn_m| / n0", "xlabel": "t·Ωci", "ylog": True,
+                "series": [
+                    {"file": "density_modes", "x": "t_Wci", "y": "n11", "name": "m = 11", "slot": 1},
+                    {"file": "density_modes", "x": "t_Wci", "y": "n12", "name": "m = 12", "slot": 2},
+                    {"file": "density_modes", "x": "t_Wci", "y": "n13", "name": "m = 13", "slot": 3},
+                    {"file": "density_modes", "x": "t_Wci", "y": "n14", "name": "m = 14", "slot": 4},
+                ],
+            },
+            {
+                "title": "Pump and backward daughter wave",
+                "ylabel": "|δB_m| / B0", "xlabel": "t·Ωci", "ylog": True,
+                "series": [
+                    {"file": "field_modes", "x": "t_Wci", "y": "b8", "name": "pump, m = 8", "slot": 1},
+                    {"file": "field_modes", "x": "t_Wci", "y": "bm5", "name": "daughter, m = −5", "slot": 2},
+                ],
+            },
+            {
+                "title": "Growth rate of the density modes",
+                "ylabel": "γ / Ωci", "xlabel": "mode m",
+                "series": [
+                    {"file": "measured", "x": "m", "y": "gamma", "name": "measured", "slot": 1, "style": "points"},
+                    {"file": "measured", "x": "m", "y": "gamma_theory", "name": "theory", "slot": 1, "style": "dash"},
+                ],
+            },
+        ],
+    },
+    "ION_LANDAU_DAMPING": {
+        "title": "Ion Landau damping of an ion acoustic wave",
+        "text": "A standing ion acoustic wave in a plasma with Maxwellian ions and isothermal electrons, "
+                "Te/Ti = 1 so the damping is strong. The amplitude A(t) of the density projection on cos(kx) is "
+                "compared with the exact solution of the linear Vlasov initial-value problem (all poles of the "
+                "kinetic dispersion function, tools/ion_landau_theory.py); the frequency and damping rate are "
+                "measured from the zeros and extrema of A(t) and compared with the least-damped pole.",
+        "charts": [{
+            "title": "Damped mode amplitude",
+            "ylabel": "A(t) / A(0)", "xlabel": "t·k·c_s",
+            "series": [
+                {"file": "mode", "x": "t_kcs", "y": "A_over_A0", "name": "run", "slot": 1},
+                {"file": "mode", "x": "t_kcs", "y": "exact", "name": "linear Vlasov solution", "slot": 2, "style": "dash"},
+            ],
+        }],
+    },
+    "MIRROR_INSTABILITY": {
+        "title": "Mirror instability",
+        "text": "Bi-Maxwellian protons with T⊥/T∥ = 1.7 and β∥ = 5, above the mirror threshold, in a periodic "
+                "box whose wave vectors make 63° with B0. Non-propagating compressive modes grow in which δB∥ "
+                "and the density are in antiphase. The parallel ion-cyclotron instability, which outgrows the "
+                "mirror mode at these parameters, needs k along B0 and cannot grow in this box. The growth "
+                "rates of four box modes are compared with the hybrid kinetic linear theory (bi-Maxwellian "
+                "ions, massless electrons, tools/mirror_theory.py); they come out about 10 % above it. The "
+                "protons are a quiet start weighted toward v∥ = 0, where the transit resonance drives the "
+                "mode; the waves reduce the anisotropy.",
+        "charts": [
+            {
+                "title": "Growth of the box modes",
+                "ylabel": "|δB∥| / B0", "xlabel": "t·Ωci", "ylog": True,
+                "series": [
+                    {"file": "amplitudes", "x": "t_Wci", "y": "dBpar_m3", "name": "m = 3", "slot": 1},
+                    {"file": "amplitudes", "x": "t_Wci", "y": "dBpar_m5", "name": "m = 5", "slot": 2},
+                    {"file": "amplitudes", "x": "t_Wci", "y": "dBpar_m7", "name": "m = 7", "slot": 3},
+                    {"file": "amplitudes", "x": "t_Wci", "y": "dBpar_m9", "name": "m = 9", "slot": 4},
+                ],
+            },
+            {
+                "title": "Growth rate",
+                "ylabel": "γ / Ωci", "xlabel": "k·di",
+                "series": [
+                    {"file": "measured", "x": "k_di", "y": "gamma", "name": "measured", "slot": 1, "style": "points"},
+                    {"file": "measured", "x": "k_di", "y": "gamma_theory", "name": "kinetic theory", "slot": 1, "style": "dash"},
+                ],
+            },
+            {
+                "title": "Anisotropy",
+                "ylabel": "T⊥ / T∥", "xlabel": "t·Ωci",
+                "series": [{"file": "anisotropy", "x": "t_Wci", "y": "Tperp_over_Tpar", "name": "protons", "slot": 1, "style": "points"}],
+            },
+        ],
+    },
     "ORSZAG_TANG": {
         "title": "Orszag–Tang vortex",
         "text": "The Orszag–Tang vortex in a periodic plane with a guide field, at a scale of a few di. The "
@@ -643,8 +785,10 @@ CASES = {
 }
 
 ORDER = ["UNIFORM_EQUILIBRIUM", "FIELD_LOOP_DIVB", "GYRATION_EXB", "FLOW_ACROSS_B",
-         "ISOTHERMAL_CURL_FREE", "ION_ACOUSTIC", "PARALLEL_WAVES", "WAVE_DISPERSION", "GRID_ANISOTROPY",
-         "EMIC_INSTABILITY", "FIREHOSE_INSTABILITY", "ION_BEAM_INSTABILITY", "ION_BEAM_NONRESONANT",
+         "ISOTHERMAL_CURL_FREE", "ION_ACOUSTIC", "ION_LANDAU_DAMPING", "PARALLEL_WAVES", "WAVE_DISPERSION",
+         "GRID_ANISOTROPY", "OBLIQUE_WAVES", "CP_ALFVEN_NONLINEAR", "PARAMETRIC_DECAY",
+         "EMIC_INSTABILITY", "FIREHOSE_INSTABILITY", "MIRROR_INSTABILITY", "ION_BEAM_INSTABILITY",
+         "ION_BEAM_NONRESONANT",
          "GEM_RECONNECTION", "FORCE_FREE_RECONNECTION",
          "SHOCK_QUASI_PERPENDICULAR", "SHOCK_QUASI_PARALLEL", "SHOCK_WHISTLER_PRECURSOR",
          "DIAMAGNETIC_CAVITY_3D", "ORSZAG_TANG", "DECAYING_TURBULENCE", "KELVIN_HELMHOLTZ_HALL",

@@ -108,6 +108,10 @@ public:
                                        // two layers of cells around them (0 = off).
         double wall_resistivity = 0.0; // Lower bound of eta in the three layers of cells
                                        // next to a reflecting wall (0 = off).
+        double open_resistivity = 0.0; // Lower bound of eta in the three layers of cells
+                                       // next to an open face (not periodic, not
+                                       // reflecting; the zero-gradient copy of the
+                                       // boundary callbacks) (0 = off).
         double hyper_resistivity = 0.0; // eta_h (s cm^2): E += -eta_h lap(J) on the faces
                                         // where n > dens_cutoff, i.e.
                                         // dB/dt = -(c^2 eta_h/4 pi) lap^2 B. It damps the

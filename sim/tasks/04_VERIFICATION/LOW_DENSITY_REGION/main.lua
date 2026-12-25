@@ -7,10 +7,10 @@
    wake of a body). GridThreshold.Min_Density only keeps n above
    dens_cutoff; GridThreshold.Local_CFL raises the density the field solver
    uses in a cell to
-      n_LC = 1.5 * 12 c B tau/(2 n_sub) / (2.8 * 4 pi e h^2),
-   i.e. di^2 Wci (12/h^2) tau/(2 n_sub) <= 2.8/1.5 with the continuum bound
-   12/h^2 on K^2 (simulate.cpp, local_Alfven_CFL; the Alfven limit there is
-   void for the frozen ions of this case).
+      n_LC = 1.5 * 4 c B tau/(2 n_sub) / (2.8 * 4 pi e h^2),
+   i.e. di^2 Wci (4/h^2) tau/(2 n_sub) <= 2.8/1.5 with the discrete bound
+   K^2 = 4/h^2 of WHISTLER_SUBSTEPS (simulate.cpp, local_Alfven_CFL; the
+   Alfven limit there is void for the frozen ions of this case).
 
    Setup: periodic box of 8 x 16 x 4 cells, h = 0.5 di, B0 along x, frozen
    ions (mass 1e12 m_p): n0 for the cells 1..4 and 13..16 along y, a slab of
@@ -19,16 +19,19 @@
       y = w_max tau/(2 n_sub) = (4/h^2) di^2 Wci tau/(2 n_sub) = 0.5,
    with the discrete w_max = 4/h^2 for B0 along an axis (WHISTLER_SUBSTEPS),
    and 0.5 n0/n_v = 3.1 > 2 sqrt(2) in the slab: there RK4 amplifies the
-   grid whistler. Local_CFL asks for n_LC = 1.5 * 48 * 0.125/(4 * 2.8) =
-   0.804 n0 (dense cells, n0 > n_LC, keep their density) and gives the slab
-   y = 0.62.
+   grid whistler. Local_CFL asks for n_LC = 1.5 * 16 * 0.125/(4 * 2.8) =
+   0.268 n0 (dense cells, n0 > n_LC, keep their density) and gives the slab
+   y = 1.87, the margin 1.5 below the RK4 bound.
 
    Two phases of at most 20 steps from random noise of 1e-6 B0 on B:
       1. Local_CFL:    the density of the field solver in the slab equals
                        n_LC (within 1e-4), the dense cells keep n0, and the
-                       rms of dB does not grow (within 1 %: with the density
-                       step the operator is no longer normal, and the rms
-                       wanders by some 0.3 %);
+                       rms of dB does not grow: the slope of ln(rms) fitted
+                       over the 20 steps is not positive (within 1e-3 per
+                       step), and the rms stays within 3 % of its start
+                       (with the density step the operator is no longer
+                       normal, and the rms wanders by some 1.6 % in the
+                       first steps before it decays);
       2. Min_Density:  the slab keeps n_v and the noise grows 1e5 times
                        (within the 20 steps), the largest dB sitting in the
                        slab; the rate per step is reported with the RK4 rate
@@ -36,7 +39,8 @@
                        ln|R(i y)|^2, an upper bound for the modes the slab
                        confines.
    Reported: the slab density the discrete w_max would need (y = 2 sqrt(2)
-   at 0.177 n0), against the 0.804 n0 of Local_CFL.
+   at 0.177 n0), against the 0.268 n0 of Local_CFL (the margin 1.5; the
+   continuum bound 12/h^2 that Local_CFL used before asked for 0.804 n0).
 ]]
 
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
@@ -92,7 +96,7 @@ local parts = loading.lattice{ group = "ions", dens = n0, d = d,
 parts = parts + loading.lattice{ group = "ions", dens = nv*n0, d = d,
                                  keep = function(x, y, z) return y >= y_lo and y < y_hi end }
 
-local n_LC = 1.5*(12.0/(hd*hd))*T/(2.8*n_sub)        -- / n0, at |B| = B0
+local n_LC = 1.5*(4.0/(hd*hd))*T/(2.8*n_sub)         -- / n0, at |B| = B0
 local function R2(y) return 1.0 - y^6/72.0 + y^8/576.0 end
 local w_max = 4.0/(hd*hd)                             -- Wci at n0
 local y_dense = w_max*T/n_sub
@@ -191,7 +195,10 @@ callbacks.on_end(verify.at_last_step(function()
    verify.check_close("Local_CFL: slab density = n_LC (max)", lc.s_max, n_LC, 1e-4)
    verify.check_close("Local_CFL: dense plasma keeps n0 (min)", lc.o_min, 1.0, 1e-6)
    verify.check_close("Local_CFL: dense plasma keeps n0 (max)", lc.o_max, 1.0, 1e-6)
-   verify.check("Local_CFL: no growth (rms max/start - 1)", lc.rms_max - 1.0, 0.01)
+   local g_lc = verify.fit_slope(lc.t, lc.l)
+   verify.info(string.format("Local_CFL: rms slope %.2e per step, final rms/start %.4f", g_lc, math.exp(lc.l[#lc.l])))
+   verify.check_true("Local_CFL: no growth (fitted slope of ln rms <= 1e-3 per step)", g_lc <= 1.0e-3)
+   verify.check("Local_CFL: transient (rms max/start - 1)", lc.rms_max - 1.0, 0.03)
    verify.check_true("Local_CFL: all 20 steps run", lc.steps == P)
 
    -- phase 2: Min_Density

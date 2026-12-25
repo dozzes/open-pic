@@ -102,12 +102,15 @@ local parts = loading.lattice{ group = "flow", dens = n0, d = h/3,
    end) }
 
 -- Time step. A warm plasma excites grid-scale whistlers from its noise
--- (w_max = 12 (di/h)^2 Wci on this grid); explicit Euler in the field
+-- (w_max = 4 (di/h)^2 Wci on this grid); explicit Euler in the field
 -- solver amplifies them by 1 + (w tau)^2 per step, and the cell resistivity
--- damps them by D K^2 tau (D = alpha VA h, K^2 = 12/h^2). Damped when
--- (w tau)^2 < 2 D K^2 tau, i.e. tau Wci < alpha / (6 (di/h)^3). Above it
--- Local_CFL raises the density used by the field solver everywhere and so
--- weakens the Hall term; without a resistivity a warm run blows up.
+-- damps a mode of Laplacian symbol s^2 by D s^2 tau (D = alpha VA h).
+-- Damped when (w tau)^2 < 2 D s^2 tau for every mode; max w^2/s^2 =
+-- 4/h^2 (di^2 Wci)^2 gives tau Wci < alpha / (2 (di/h)^3). The tau below
+-- keeps the older continuum bound alpha / (6 (di/h)^3) (K^2 = 12/h^2),
+-- three times inside that. Above the limit Local_CFL raises the density
+-- used by the field solver everywhere and so weakens the Hall term;
+-- without a resistivity a warm run blows up.
 local alpha = 0.25
 local tau_wh = 0.8*alpha/(6.0*(di/h)^3)/sp.Wci
 local tau   = math.min(monitor.time_step{ sp = sp, h = h, V = 1.5*U + 3.0*vth, Te = Te, B_max = 1.5*B0 }, tau_wh)
