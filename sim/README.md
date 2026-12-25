@@ -163,9 +163,16 @@ PERPENDICULAR_SHOCK).
 * Where that eta is too large for the physics (a current sheet diffuses in
   ~lambda^2/D), use `field_substeps` instead: tau from the particles alone,
   n from the fastest grid whistler, n >= 1.5 w_max tau/(2 * 2.8) with
-  w_max = 12 (di/h)^2 (n0/n_min) (B_max/B0) Wci (the continuum bound; the
-  discrete scheme tops out at 4 (di/h)^2 for B0 along an axis, see
-  04_VERIFICATION/WHISTLER_SUBSTEPS, so this is safe by a factor ~3), a small cell resistivity
+  w_max = 4 (di/h)^2 (n0/n_min) (B_max/B0) Wci: the fastest whistler of the
+  discrete scheme, reached for B along a grid axis at k = (pi/h, 0, 0)
+  (4 cos(phi) (di/h)^2 for B tilted by phi < 37 deg in a grid plane,
+  3 (di/h)^2 for B along a diagonal; measured in
+  04_VERIFICATION/WHISTLER_SUBSTEPS, where n = 5 is the smallest stable n
+  for an axis and n = 4 already lets that mode grow, as the bound
+  without the margin 1.5 predicts). The continuum estimate
+  12 (di/h)^2 (k_par k at the grid corner), still used by
+  `GridThreshold.Local_CFL`, is three times larger: safe, but it asks for
+  about four times the needed n. Add a small cell resistivity
   (alpha ~ 0.01) and, with reflecting walls, `wall_resistivity` (alpha
   0.25). Even so a grid-scale mode grows at a field null
   (the centre of a current sheet) after some 40/Wci at alpha = 0.01, and
