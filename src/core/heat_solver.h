@@ -11,6 +11,8 @@ namespace PIC {
     class HeatSolver {
     public:
         static void solve(Grid& grid) {
+            print_tm("HeatSolver::solve");
+
             double chi_base = Config::electron_thermal_conductivity();
             if (chi_base <= 0.0) return;
 
@@ -63,8 +65,15 @@ namespace PIC {
         }
 
     private:
+        // Implicit 1-D diffusion step on cells first..last of a line. The cells
+        // just outside the range (first-1, last+1) keep their values and act
+        // as Dirichlet neighbours, so the interior exchanges heat with the
+        // boundary layer instead of treating the line ends as insulated.
         static void run_thomas(const std::vector<double>& chi, const std::vector<double>& T_old,
-            std::vector<double>& T_new, int K, double coeff) {
+            std::vector<double>& T_new, int first, int last, double coeff) {
+            if (last < first) return;
+
+            const int K = last - first + 1;
             std::vector<double> p(K), q(K);
 
             // HARMONIC MEAN for chi at cell faces (ensures flux symmetry).
@@ -72,28 +81,48 @@ namespace PIC {
                 return 2.0 * (chi[k1] * chi[k2]) / (chi[k1] + chi[k2] + 1e-20);
                 };
 
-            double chi_edge0 = get_chi_face(0, 1);
-            double c0 = -coeff * chi_edge0;
-            double b0 = 1.0 - c0;
-            p[0] = -c0 / b0;
-            q[0] = T_old[0] / b0;
-
-            for (int k = 1; k < K - 1; ++k) {
-                double ak = -coeff * get_chi_face(k - 1, k);
-                double ck = -coeff * get_chi_face(k, k + 1);
-                double bk = 1.0 - ak - ck;
-                double m = bk + ak * p[k - 1];
-                p[k] = -ck / m;
-                q[k] = (T_old[k] - ak * q[k - 1]) / m;
+            if (K == 1) {
+                const int k = first;
+                const double ak = -coeff * get_chi_face(k - 1, k);
+                const double ck = -coeff * get_chi_face(k, k + 1);
+                const double bk = 1.0 - ak - ck;
+                T_new[k] = (T_old[k] - ak * T_old[k - 1] - ck * T_old[k + 1]) / bk;
+                return;
             }
 
-            int L = K - 1;
-            double aL = -coeff * get_chi_face(L - 1, L);
-            double bL = 1.0 - aL;
-            T_new[L] = (T_old[L] - aL * q[L - 1]) / (bL + aL * p[L - 1]);
+            {
+                const int k = first;
+                const double ak = -coeff * get_chi_face(k - 1, k);
+                const double ck = -coeff * get_chi_face(k, k + 1);
+                const double bk = 1.0 - ak - ck;
+                p[0] = -ck / bk;
+                q[0] = (T_old[k] - ak * T_old[k - 1]) / bk;
+            }
 
-            for (int k = L - 1; k >= 0; --k)
-                T_new[k] = p[k] * T_new[k + 1] + q[k];
+            for (int k = first + 1; k < last; ++k) {
+                const int n = k - first;
+                const double ak = -coeff * get_chi_face(k - 1, k);
+                const double ck = -coeff * get_chi_face(k, k + 1);
+                const double bk = 1.0 - ak - ck;
+                const double m = bk + ak * p[n - 1];
+                p[n] = -ck / m;
+                q[n] = (T_old[k] - ak * q[n - 1]) / m;
+            }
+
+            {
+                const int k = last;
+                const int n = K - 1;
+                const double ak = -coeff * get_chi_face(k - 1, k);
+                const double ck = -coeff * get_chi_face(k, k + 1);
+                const double bk = 1.0 - ak - ck;
+                const double rhs = T_old[k] - ck * T_old[k + 1];
+                T_new[k] = (rhs - ak * q[n - 1]) / (bk + ak * p[n - 1]);
+            }
+
+            for (int k = last - 1; k >= first; --k) {
+                const int n = k - first;
+                T_new[k] = p[n] * T_new[k + 1] + q[n];
+            }
         }
 
         static void solve_sweep(Grid& grid, const std::vector<double>& chi_snap,
@@ -111,8 +140,10 @@ namespace PIC {
             {
                 std::vector<double> chi_l(K_max), T_old(K_max), T_new(K_max);
 #pragma omp for collapse(2) schedule(static)
-                for (int i = 0; i < I_max; ++i) {
-                    for (int j = 0; j < J_max; ++j) {
+                // Lines through the interior only: the two outer layers on each
+                // side are boundary cells set by on_set_boundary_* callbacks.
+                for (int i = 2; i < I_max - 2; ++i) {
+                    for (int j = 2; j < J_max - 2; ++j) {
                         for (int k = 0; k < K_max; ++k) {
                             int ix, iy, iz;
                             if (dir == 0) { ix = k; iy = i; iz = j; }
@@ -128,13 +159,14 @@ namespace PIC {
                             std::reverse(T_old.begin(), T_old.end());
                         }
 
-                        run_thomas(chi_l, T_old, T_new, K_max, coeff);
+                        T_new = T_old;
+                        run_thomas(chi_l, T_old, T_new, 2, K_max - 3, coeff);
 
                         if (flip) {
                             std::reverse(T_new.begin(), T_new.end());
                         }
 
-                        for (int k = 0; k < K_max; ++k) {
+                        for (int k = 2; k < K_max - 2; ++k) {
                             int ix, iy, iz;
                             if (dir == 0) { ix = k; iy = i; iz = j; }
                             else if (dir == 1) { ix = i; iy = k; iz = j; }

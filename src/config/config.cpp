@@ -14,7 +14,7 @@ static std::ofstream out("opic_trace.log");
 
 void check_if_positive(const std::string& msg, double val)
 {
-    if (val < 0.0) throw std::invalid_argument(msg);
+    if (!(val > 0.0)) throw std::invalid_argument(msg); // also rejects 0 and NaN
 }
 
 } // unnamed namespace
@@ -104,6 +104,8 @@ PIC::Config::Parameters::Parameters()
   scatter_alg(Standard),
   grid_threshold(Min_Density),
   electron_thermal_conductivity(0.0),
+  resistivity(0.0),
+  Spitzer_Te_ref(0.0),
   CFL_severity(Stop)
 {
     set_os_name();
@@ -162,6 +164,8 @@ PIC::Config::Parameters::Parameters(const std::string& cfg_script_name_,
   scatter_alg(scatter_alg_),
   grid_threshold(grid_threshold_),
   electron_thermal_conductivity(electron_thermal_conductivity_),
+  resistivity(0.0),
+  Spitzer_Te_ref(0.0),
   CFL_severity(CFL_severity_)
 {
 
@@ -233,6 +237,8 @@ ostream& operator<<(ostream& os, const Config::Parameters& params)
        << "\nsave grid X-plains = " << params.save_grid_x_plains
        << "\nsave grid Y-plains = " << params.save_grid_y_plains
        << "\nsave grid Z-plains = " << params.save_grid_z_plains
+       << "\nsave grid plain index (x, y, z; -1 = all) = " << params.save_grid_x_plain_index
+       << ", " << params.save_grid_y_plain_index << ", " << params.save_grid_z_plain_index
        << "\nOS name = " << params.os_name
        << "\nprocess_num = " << params.process_num
        << "\nprocess_rank = " << params.process_rank
@@ -251,6 +257,16 @@ ostream& operator<<(ostream& os, const Config::Parameters& params)
        << "\nelectron_thermal_conductivity = " << params.electron_thermal_conductivity
        << "\nresistivity = " << params.resistivity
        << "\nSpitzer_Te_ref = " << params.Spitzer_Te_ref
+       << "\nTe_isothermal = " << params.Te_isothermal
+       << "\nmomentum_conserving_E = " << params.momentum_conserving_E
+       << "\nfield_substeps = " << params.field_substeps
+       << "\ntime_centered_push = " << params.time_centered_push
+       << "\nbody_resistivity = " << params.body_resistivity
+       << "\nwall_resistivity = " << params.wall_resistivity
+       << "\nhyper_resistivity = " << params.hyper_resistivity
+       << "\nperiodic (x, y, z) = " << params.periodic_x << ", " << params.periodic_y << ", " << params.periodic_z
+       << "\nreflect low (x, y, z) = " << params.reflect_x_low << ", " << params.reflect_y_low << ", " << params.reflect_z_low
+       << "\nreflect high (x, y, z) = " << params.reflect_x_high << ", " << params.reflect_y_high << ", " << params.reflect_z_high
        << "\nConstants:"
        << "\nc = " << Constants::c()
        << "\ne = " << Constants::e()

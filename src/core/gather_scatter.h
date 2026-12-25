@@ -4,10 +4,11 @@ and half-integer grids [H] at (i + 1/2)*h, (j + 1/2)*h, (k + 1/2)*h.
 (i,j,k) is labeled [FFF].
 (i+1/2,j+1/2,k+1/2) is labeled [HHH].
 
-Charge density NP defined at [FFF].
-Ex, Ey, Ez are defined at [HFF], [FHF], [FFH]. Face centered
-Jx, Jy, Jz are defined at [HFF], [FHF], [FFH]. Face centered
-Bx, By, Bz are defined at [FHH], [HFH], [HHF]. Edge centered
+Charge density NP defined at [HHH]. Cell centered
+Ex, Ey, Ez are defined at [FHH], [HFH], [HHF]. Face centered
+Jx, Jy, Jz are defined at [FHH], [HFH], [HHF]. Face centered
+Bx, By, Bz are defined at [HFF], [FHF], [FFH]. Edge centered
+(see grid/grid.h)
 */
 
 #pragma once
@@ -15,6 +16,7 @@ Bx, By, Bz are defined at [FHH], [HFH], [HHF]. Edge centered
 #include "grid/grid.h"
 #include "particles/particles.h"
 
+#include <cmath>
 #include <vector>
 #include <string>
 
@@ -137,29 +139,67 @@ struct NodeCentering
     static constexpr double z() { return 0.0; }
 };
 
+/***************************************************************************
+* Cloud-in-cell weights along one axis.                                    *
+* A point at x has two neighbours on each of the two lattices of an axis:  *
+* the integer lattice (nodes at i*h: E/UP face normal, B edge transverse)  *
+* and the half-integer lattice (nodes at (i+1/2)*h: cell centres).         *
+* lo is the lower neighbour, w[0] and w[1] its weight and that of lo + 1.  *
+* The weights equal R(node - x, h); computing them once per axis replaces  *
+* the 3-D R() call per stencil node.                                       *
+***************************************************************************/
+struct CicAxis
+{
+    index_t lo;
+    double  w[2];
+};
+
+inline CicAxis cic_axis(double x, double inv_h, double offset)
+{
+    const double s    = x * inv_h - offset;
+    const double base = std::floor(s);
+    const double frac = s - base;
+    return { static_cast<index_t>(base), { 1.0 - frac, frac } };
+}
+
+// Both lattices of one axis.
+struct CicAxisPair
+{
+    CicAxis e; // integer lattice      (offset 0)
+    CicAxis f; // half-integer lattice (offset 1/2)
+};
+
+inline CicAxisPair cic_axis_pair(double x, double inv_h)
+{
+    return { cic_axis(x, inv_h, 0.0), cic_axis(x, inv_h, 0.5) };
+}
+
+// Sum of the 2x2x2 stencil of one staggered component.
+template<class GridT, class Get>
+double cic_sum(const GridT& grid, const CicAxis& ax, const CicAxis& ay, const CicAxis& az, Get get)
+{
+    double sum = 0.0;
+    for (int di = 0; di < 2; ++di)
+    for (int dj = 0; dj < 2; ++dj)
+    {
+        const double wxy = ax.w[di] * ay.w[dj];
+        for (int dk = 0; dk < 2; ++dk)
+            sum += get(grid(ax.lo + di, ay.lo + dj, az.lo + dk)) * wxy * az.w[dk];
+    }
+    return sum;
+}
+
 template<class Centering, class GridT>
 double gather_vector(const GridT& grid, const DblVector& at_point,
                      DblVector GridT::NodeType::* vec, double DblVector::* comp)
 {
-    const double h = grid.step();
+    const double inv_h = 1.0 / grid.step();
+    const CicAxis ax = cic_axis(at_point.x, inv_h, Centering::x());
+    const CicAxis ay = cic_axis(at_point.y, inv_h, Centering::y());
+    const CicAxis az = cic_axis(at_point.z, inv_h, Centering::z());
 
-    // home cell node indexes
-    const index_t pi = to_idx(at_point.x, h, Centering::x());
-    const index_t pj = to_idx(at_point.y, h, Centering::y());
-    const index_t pk = to_idx(at_point.z, h, Centering::z());
-
-    double ret_val = 0.0;
-
-    for (index_t i = pi; i != pi+2; ++i)
-    for (index_t j = pj; j != pj+2; ++j)
-    for (index_t k = pk; k != pk+2; ++k)
-    {
-        ret_val += (grid(i,j,k).*vec.*comp)*R((i + Centering::x())*h - at_point.x,
-                                              (j + Centering::y())*h - at_point.y,
-                                              (k + Centering::z())*h - at_point.z, h);
-    }
-
-    return ret_val;
+    return cic_sum(grid, ax, ay, az,
+                   [vec, comp](const typename GridT::NodeType& n) { return n.*vec.*comp; });
 }
 
 template<class Centering, class GridT>
@@ -182,36 +222,30 @@ template<class Centering, class GridT>
 double gather_scalar(const GridT& grid, const DblVector& at_point,
                      double GridT::NodeType::* val)
 {
-    const double h = grid.step();
+    const double inv_h = 1.0 / grid.step();
+    const CicAxis ax = cic_axis(at_point.x, inv_h, Centering::x());
+    const CicAxis ay = cic_axis(at_point.y, inv_h, Centering::y());
+    const CicAxis az = cic_axis(at_point.z, inv_h, Centering::z());
 
-    // home cell node indexes
-    const index_t pi = to_idx(at_point.x, h, Centering::x());
-    const index_t pj = to_idx(at_point.y, h, Centering::y());
-    const index_t pk = to_idx(at_point.z, h, Centering::z());
-
-    double ret_val = 0.0;
-
-    for (index_t i = pi; i != pi+2; ++i)
-    for (index_t j = pj; j != pj+2; ++j)
-    for (index_t k = pk; k != pk+2; ++k)
-    {
-        ret_val += (grid(i,j,k).*val)*R((i + Centering::x())*h - at_point.x,
-                                        (j + Centering::y())*h - at_point.y,
-                                        (k + Centering::z())*h - at_point.z, h);
-    }
-
-    return ret_val;
+    return cic_sum(grid, ax, ay, az,
+                   [val](const typename GridT::NodeType& n) { return n.*val; });
 }
 
 typedef GridContainer<Density> DensityGrid;
 
-void scatter_particle_std(const Particle& particlep, DensityGrid& grid, const DblVector& dr);
-void scatter_particle_zigzag(const Particle& particle, DensityGrid& grid,  const DblVector& dr);
+// vB: v x B at the deposit point r + dr, deposited to Density::VB with the
+// face weights (zero when the caller does not need it).
+void scatter_particle_std(const Particle& particlep, DensityGrid& grid, const DblVector& dr,
+                          const DblVector& vB = DblVector(0.0, 0.0, 0.0));
+void scatter_particle_zigzag(const Particle& particle, DensityGrid& grid, const DblVector& dr,
+                             const DblVector& vB = DblVector(0.0, 0.0, 0.0));
 
 /***************************************************************************
 * Set boundary conditions                                                  *
 ***************************************************************************/
 void set_boundary_conditions(const std::string& lua_func_name);
+// The grid whose periodic ghost layers set_boundary_conditions refreshes.
+void set_boundary_grid(Grid* grid);
 void set_boundary_conditions(const std::string& lua_func_name, DensityGrid& dg);
 
 } // namespace PIC

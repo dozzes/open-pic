@@ -19,7 +19,8 @@ struct alignas(64) Particle
     : r(0.0, 0.0, 0.0),
       v(0.0, 0.0, 0.0),
       ni(0.0),
-      group_id(-2) // -2 indicates "unknown" or "unassigned"
+      group_id(-2), // -2 indicates "unknown" or "unassigned"
+      inactive(0)
     {
     }
 
@@ -31,7 +32,8 @@ struct alignas(64) Particle
         : r(x_, y_, z_),
         v(v_x_, v_y_, v_z_),
         ni(ni_),
-        group_id(group_id_)
+        group_id(group_id_),
+        inactive(0)
     {
     }
 
@@ -43,7 +45,8 @@ struct alignas(64) Particle
     : r(vec_r),
       v(vec_v),
       ni(ni_),
-      group_id(group_id_)
+      group_id(group_id_),
+      inactive(0)
     {
     }
 
@@ -54,6 +57,14 @@ struct alignas(64) Particle
     double    ni; // ions in simulation particle
 
     int group_id; // particle group ID
+
+    // Set once the particle has left the domain or hit an absorbing cell.
+    // Inactive particles are neither moved nor scattered. Kept in the
+    // particle itself (padding of the 64-byte slot) so that the parallel
+    // push loop marks and reads it without shared containers.
+    //   0 - active, 1 - marked inactive in this step, 2 - free slot
+    //   (retired by Particles::remove_inactives, reused by Particles::add).
+    unsigned char inactive;
 };
 
 std::ostream& operator<<(std::ostream& out, const Particle& p);
@@ -74,6 +85,8 @@ public:
     const Particle& at(index_t p) const;
     Particle& at(index_t p);
 
+    // Turns the particles marked inactive since the last call into free
+    // slots. Call between parallel loops only. Returns the number retired.
     size_t remove_inactives();
     void remove_later(index_t p);
     bool is_inactive(index_t p) const;
@@ -86,12 +99,14 @@ public:
              const DblVector& vec_r, const DblVector& vec_v,
              double ni);
 
-    void add(const Particle& part);
+    // Both return the index of the new particle: a free slot left by a
+    // retired particle if there is one, otherwise a new one at the end.
+    index_t add(const Particle& part);
 
-    void add(const std::string& group_name,
-             const DblVector& vec_r,
-             const DblVector& vec_v,
-             double ni);
+    index_t add(const std::string& group_name,
+                const DblVector& vec_r,
+                const DblVector& vec_v,
+                double ni);
 
     void erase(index_t p);
 
@@ -105,8 +120,10 @@ public:
                    const DblVector& center, double R,
                    const std::string& grp_name,
                    double v_min, double v_max, double ni);
+
+    // number of active (not removed) particles
+    index_t active_count() const;
 private:
     ParticlesContainer data_;
-    typedef std::set<index_t, std::greater<index_t> > IndexSet;
-    std::vector<IndexSet> indexes_to_remove_;
+    std::vector<index_t> free_; // slots of retired particles, for add()
 };

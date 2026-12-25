@@ -37,6 +37,10 @@ public:
     static ParticleGroup get_group(const std::string& name);
     static ParticleGroup get_group(int id);
 
+    // Hot-path lookup for the particle loops: no copy, no hashing.
+    // id must be a valid group id (particles carry only those).
+    static const ParticleGroup& group_by_id(int id) { return *get_instance().by_id[id]; }
+
     static double max_mp();
     static std::vector<std::string> group_names();
 
@@ -51,6 +55,7 @@ private:
     struct State {
         MapNameToGroup groups;
         MapIdToGroup groups_by_id;
+        std::vector<const ParticleGroup*> by_id; // index = group id
         int next_id = 0;
         double max_mp = 0.0;
     };

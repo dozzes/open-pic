@@ -3,6 +3,7 @@
 #include "lua/use_lua.h"
 #include "core/gather_scatter.h"
 #include "grid/grid.h"
+#include "grid/boundary.h"
 #include "grid/grid_filters.h"
 #include "particles/particles.h"
 #include "particles/particle_groups.h"
@@ -116,7 +117,8 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "UP", &Cell::UP,
         "Te", &Cell::Te,
         "eta", &Cell::eta,
-        "state", sol::property(&Cell::state, &Cell::set_state)
+        "state", sol::property(&Cell::state, &Cell::set_state),
+        "solid", sol::property(&Cell::solid, &Cell::set_solid)
     );
 
     // --- BIND GRID ---
@@ -134,6 +136,7 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "length_y", &Grid::length_y,
         "length_z", &Grid::length_z,
         "set_boundary_state", &Grid::set_boundary_state,
+        "zero_gradient", [](Grid& g, const std::string& field) { PIC::zero_gradient(g, field); },
         "step", sol::property(&Grid::step, &Grid::set_step)
     );
 
@@ -155,6 +158,7 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "size_z", &DensityGrid::size_z,
         "step", sol::property(&DensityGrid::step, &DensityGrid::set_step),
         "resize", &DensityGrid::resize,
+        "zero_gradient", [](DensityGrid& g, const std::string& field) { PIC::zero_gradient_density(g, field); },
         "cell_volume", &DensityGrid::cell_volume
     );
 
@@ -172,7 +176,8 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "ni", &Particle::ni,
         "r", &Particle::r,
         "v", &Particle::v,
-        "group_id", sol::readonly(&Particle::group_id)
+        "group_id", sol::readonly(&Particle::group_id),
+        "inactive", sol::property([](const Particle& p) { return p.inactive != 0; })
     );
 
     // --- BIND PARTICLES ---
@@ -187,11 +192,12 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
             static_cast<void (Particles::*)(index_t, const std::string&, const DblVector&, const DblVector&, double)>(&Particles::set)
         ),
         "add", sol::overload(
-            static_cast<void (Particles::*)(const Particle&)>(&Particles::add),
-            static_cast<void (Particles::*)(const std::string&, const DblVector&, const DblVector&, double)>(&Particles::add)
+            static_cast<index_t (Particles::*)(const Particle&)>(&Particles::add),
+            static_cast<index_t (Particles::*)(const std::string&, const DblVector&, const DblVector&, double)>(&Particles::add)
         ),
         "erase", &Particles::erase,
         "init_ball", &Particles::init_ball,
+        "active_count", &Particles::active_count,
         "size", sol::property(&Particles::size, &Particles::resize)
     );
 
@@ -259,6 +265,9 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "save_grid_x_plains", &Config::Parameters::save_grid_x_plains,
         "save_grid_y_plains", &Config::Parameters::save_grid_y_plains,
         "save_grid_z_plains", &Config::Parameters::save_grid_z_plains,
+        "save_grid_x_plain_index", &Config::Parameters::save_grid_x_plain_index,
+        "save_grid_y_plain_index", &Config::Parameters::save_grid_y_plain_index,
+        "save_grid_z_plain_index", &Config::Parameters::save_grid_z_plain_index,
         "os_name", sol::readonly(&Config::Parameters::os_name),
         "process_idx", sol::readonly(&Config::Parameters::process_rank),
         "L_scale", &Config::Parameters::L_scale,
@@ -275,6 +284,22 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "cfl_severity", &Config::Parameters::CFL_severity,
         "resistivity", &Config::Parameters::resistivity,
         "Spitzer_Te_ref", &Config::Parameters::Spitzer_Te_ref,
+        "body_resistivity", &Config::Parameters::body_resistivity,
+        "wall_resistivity", &Config::Parameters::wall_resistivity,
+        "hyper_resistivity", &Config::Parameters::hyper_resistivity,
+        "Te_isothermal", &Config::Parameters::Te_isothermal,
+        "momentum_conserving_E", &Config::Parameters::momentum_conserving_E,
+        "field_substeps", &Config::Parameters::field_substeps,
+        "time_centered_push", &Config::Parameters::time_centered_push,
+        "periodic_x", &Config::Parameters::periodic_x,
+        "periodic_y", &Config::Parameters::periodic_y,
+        "periodic_z", &Config::Parameters::periodic_z,
+        "reflect_x_low", &Config::Parameters::reflect_x_low,
+        "reflect_x_high", &Config::Parameters::reflect_x_high,
+        "reflect_y_low", &Config::Parameters::reflect_y_low,
+        "reflect_y_high", &Config::Parameters::reflect_y_high,
+        "reflect_z_low", &Config::Parameters::reflect_z_low,
+        "reflect_z_high", &Config::Parameters::reflect_z_high,
         "use_filtering", & Config::Parameters::use_filtering
     );
 

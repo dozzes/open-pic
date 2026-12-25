@@ -39,7 +39,11 @@ void save_subgrid(const GridT& grid, const DensGridT& dens_grid, const PointFilt
     const double N = Config::N_scale();
     const double E = Config::E_scale();
     const double B = Config::B_scale();
-    const double Te = Config::parameters().Spitzer_Te_ref;
+    // Te is written relative to the reference temperature of the run
+    // (Spitzer_Te_ref, else Te_isothermal), in K when there is none.
+    const double Te = Config::parameters().Spitzer_Te_ref > 0.0 ? Config::parameters().Spitzer_Te_ref
+                    : Config::parameters().Te_isothermal > 0.0 ? Config::parameters().Te_isothermal
+                    : 1.0;
 
     const index_t m = 1;
     for (index_t i = m; i != (grid.size_x() - m); ++i)
@@ -149,23 +153,33 @@ void save_grid(const GridT& grid, const DensGridT& dens_grid, const std::string&
 
         const size_t m = 1;
 
-        if (Config::save_grid_x_plains())
+        // A direction is saved either level by level (the whole volume as
+        // slices, one file per level) or as the single level the task names
+        // with save_grid_?_plain_index: the slices through the centre are
+        // usually all that is read back, and the other levels cost far more
+        // disk and time than the rest of the step.
+        auto save_direction = [&](PlainFilter::Plain plain, index_t size, int only_level)
         {
-            PlainFilter grid_filter(group_name, PlainFilter::X, 0);
-            save_grid_levels(grid, dens_grid, grid_filter, m, grid.size_x() - m);
-        }
+            if (only_level >= 0)
+            {
+                PlainFilter grid_filter(group_name, plain, static_cast<index_t>(only_level));
+                save_subgrid(grid, dens_grid, grid_filter);
+            }
+            else
+            {
+                PlainFilter grid_filter(group_name, plain, 0);
+                save_grid_levels(grid, dens_grid, grid_filter, m, size - m);
+            }
+        };
+
+        if (Config::save_grid_x_plains())
+            save_direction(PlainFilter::X, grid.size_x(), Config::save_grid_x_plain_index());
 
         if (Config::save_grid_y_plains())
-        {
-            PlainFilter grid_filter(group_name, PlainFilter::Y, 0);
-            save_grid_levels(grid, dens_grid, grid_filter, m, grid.size_y() - m);
-        }
+            save_direction(PlainFilter::Y, grid.size_y(), Config::save_grid_y_plain_index());
 
         if (Config::save_grid_z_plains())
-        {
-            PlainFilter grid_filter(group_name, PlainFilter::Z, 0);
-            save_grid_levels(grid, dens_grid, grid_filter, m, grid.size_z() - m);
-        }
+            save_direction(PlainFilter::Z, grid.size_z(), Config::save_grid_z_plain_index());
 
         if (Config::save_whole_grid())
         {

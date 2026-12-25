@@ -7,11 +7,12 @@
 
 #include <fmt/core.h>
 #include <algorithm>
+#include <functional>
+#include <iostream>
 #include <ostream>
 #include <omp.h>
 
 Particles::Particles()
-: indexes_to_remove_(omp_get_max_threads())
 {
 }
 
@@ -23,6 +24,9 @@ index_t Particles::size() const
 void Particles::resize(index_t new_size)
 {
     data_.resize(new_size);
+    free_.erase(std::remove_if(free_.begin(), free_.end(),
+                               [new_size](index_t p) { return p >= new_size; }),
+                free_.end());
 }
 
 const Particle& Particles::operator[](index_t p) const
@@ -32,7 +36,7 @@ const Particle& Particles::operator[](index_t p) const
 
 Particle& Particles::operator[](index_t p)
 {
-    return data_.at(p);
+    return data_[p];
 }
 
 const Particle& Particles::at(index_t p) const
@@ -65,70 +69,94 @@ void Particles::set(index_t p,
     particle.ni = ni;
 }
 
-void Particles::add(const Particle& part)
+index_t Particles::add(const Particle& part)
 {
-    data_.push_back(part);
+    Particle fresh = part;
+    fresh.inactive = 0;
+
+    if (!free_.empty())
+    {
+        const index_t p = free_.back();
+        free_.pop_back();
+        data_[p] = fresh;
+        return p;
+    }
+
+    data_.push_back(fresh);
+    return data_.size() - 1;
 }
 
-void Particles::add(const std::string& group_name,
-                    const DblVector& vec_r,
-                    const DblVector& vec_v,
-                    double ni)
+index_t Particles::add(const std::string& group_name,
+                       const DblVector& vec_r,
+                       const DblVector& vec_v,
+                       double ni)
 {
     const int id = ParticleGroups::get_id_by_name(group_name);
-    data_.push_back(Particle(id, vec_r, vec_v, ni));
+    return add(Particle(id, vec_r, vec_v, ni));
 }
 
 void Particles::erase(index_t p)
 {
     data_.erase(data_.begin() + p);
 
+    // Indices above p move down by one.
+    free_.erase(std::remove(free_.begin(), free_.end(), p), free_.end());
+    for (index_t& f : free_)
+        if (f > p) --f;
+
     MarkerParticles markers;
     markers.remove_idx(p);
 }
 
+// Marks the particle as inactive. Called from the parallel push loop for the
+// particle owned by the calling thread, so no synchronisation is needed.
 void Particles::remove_later(index_t p)
 {
-    const int tid = omp_get_thread_num();
-    indexes_to_remove_[tid].insert(p);
+    data_[p].inactive = 1;
 }
 
 bool Particles::is_inactive(index_t p) const
 {
-    for (size_t t = 0; t != indexes_to_remove_.size(); ++t)
-    {
-        const IndexSet& indexes_to_remove = indexes_to_remove_[t];
-        if (indexes_to_remove.find(p) != indexes_to_remove.end())
-            return true;
-    }
-    return false;
+    // An index past the end (for instance a stale marker) is no particle.
+    return p >= data_.size() || data_[p].inactive != 0;
 }
 
+// Inactive particles are not moved: the indices of the other particles stay
+// stable during the run (Lua scripts and marker particles refer to them by
+// index). Their slots are reused by add(), so a run with inflow does not
+// grow without bound. Markers of a retired particle are dropped so that they
+// do not follow the particle that later takes the slot.
 size_t Particles::remove_inactives()
 {
-    return 0;
-    IndexSet& indexes_to_remove = indexes_to_remove_[0];
-    for (size_t t = 1; t != indexes_to_remove_.size(); ++t)
+    const size_t first_new = free_.size();
+    const index_t n = data_.size();
+    for (index_t p = 0; p < n; ++p)
     {
-        IndexSet& tid_indexes = indexes_to_remove_[t];
-        indexes_to_remove.insert(tid_indexes.begin(), tid_indexes.end());
-        tid_indexes.clear();
+        if (data_[p].inactive == 1)
+        {
+            data_[p].inactive = 2;
+            free_.push_back(p);
+        }
     }
 
-    const size_t remove_count = indexes_to_remove.size();
-
-    if (remove_count > 0)
+    const size_t retired = free_.size() - first_new;
+    if (retired != 0)
     {
-        print_tm("Removed inactive particles: ", remove_count);
+        MarkerParticles markers;
+        markers.forget(std::vector<index_t>(free_.begin() + first_new, free_.end()));
 
-        IndexSet::const_iterator i = indexes_to_remove.begin();
-        for (; i != indexes_to_remove.end(); ++i)
-            this->erase(*i);
-
-        indexes_to_remove.clear();
+        // Fill the lowest slots first: keeps the live particles compact.
+        std::sort(free_.begin(), free_.end(), std::greater<index_t>());
     }
+    return retired;
+}
 
-    return remove_count;
+index_t Particles::active_count() const
+{
+    index_t n = 0;
+    for (const Particle& p : data_)
+        if (!p.inactive) ++n;
+    return n;
 }
 
 void Particles::init_ball(index_t from_idx, index_t parts_num,

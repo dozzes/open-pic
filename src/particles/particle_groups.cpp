@@ -31,6 +31,10 @@ bool ParticleGroups::create_group(const string& name, double charge, double mass
 
     if (inserted) {
         state.groups_by_id[new_id] = &it->second;
+        // unordered_map nodes never move, so the pointer stays valid.
+        if (state.by_id.size() <= static_cast<size_t>(new_id))
+            state.by_id.resize(new_id + 1, nullptr);
+        state.by_id[new_id] = &it->second;
     }
 
     if (mass > state.max_mp) state.max_mp = mass;
@@ -77,6 +81,7 @@ void ParticleGroups::clear() {
     auto& state = get_instance();
     state.groups.clear();
     state.groups_by_id.clear();
+    state.by_id.clear();
     state.next_id = 0;
     state.max_mp = 0.0;
 }

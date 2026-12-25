@@ -1,3 +1,17 @@
 build/
 .vs/
 *.zip
+
+# simulation output (runs started inside sim/tasks)
+sim/**/*.dat
+sim/**/*.log
+sim/**/monitor.txt
+sim/**/lua_params.txt
+sim/**/opic_config.txt
+sim/**/verification_result.txt
+
+# Python bytecode
+__pycache__/
+
+# run directory of the README examples
+/run/

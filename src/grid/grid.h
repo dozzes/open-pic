@@ -34,14 +34,23 @@ enum CellState { cs_active = 0, cs_absorptive = 1, cs_custom = 2 };
 
 } // namespace PIC
 
+// Particle deposit: NP at cell centres, UP (momentum, later velocity) and
+// UP_NP (the charge weight deposited with UP's own stencil) on the faces.
+// UP / UP_NP is the weighted mean velocity at a face. Dividing by the average
+// of the two neighbouring NP instead is wrong wherever the plasma ends inside
+// one of those cells (an open boundary, a cloud edge).
 struct Density
 {
-    Density() : UP(0.0, 0.0, 0.0), NP(0.0) {}
-    DblVector UP; // ion velocity
-    double NP; // ion charge density
+    static constexpr bool has_face_density = true;
+
+    Density() : UP(0.0, 0.0, 0.0), UP_NP(0.0, 0.0, 0.0), VB(0.0, 0.0, 0.0), NP(0.0) {}
+    DblVector UP;    // ion momentum -> ion velocity
+    DblVector UP_NP; // face charge weight of UP
+    DblVector VB;    // q v x B(r) on the faces, UP's stencil (see calc_electric_field)
+    double NP;       // ion charge density
 
     bool operator==(const Density& other) const {
-        return NP == other.NP && UP == other.UP;
+        return NP == other.NP && UP == other.UP && UP_NP == other.UP_NP && VB == other.VB;
     }
 };
 
@@ -53,12 +62,14 @@ typedef Vector3D<double> DblVector;
 
 struct alignas(64)  Cell
 {
+    static constexpr bool has_face_density = false;
+
     Cell()
     : NP(0.0),
       B(0.0, 0.0, 0.0), E(0.0, 0.0, 0.0),
       UE(0.0, 0.0, 0.0), UP(0.0, 0.0, 0.0),
       Te(0.0), eta(0.0),
-      state_(PIC::cs_active) {}
+      state_(PIC::cs_active), solid_(false) {}
 
     Cell(double NP_,
          const DblVector& vec_B, const DblVector& vec_E,
@@ -68,7 +79,7 @@ struct alignas(64)  Cell
       B(vec_B), E(vec_E),
       UE(vec_UE),UP(vec_UP),
       Te(Te_), eta(eta_),
-      state_(PIC::cs_active) { }
+      state_(PIC::cs_active), solid_(false) { }
 
     Cell(double NP_,
          double Bx,  double By,  double Bz,
@@ -82,14 +93,14 @@ struct alignas(64)  Cell
       UE(UEx, UEy, UEz),
       UP(UPx, UPy, UPz),
       Te(Te_), eta(eta_),
-      state_(PIC::cs_active) { }
+      state_(PIC::cs_active), solid_(false) { }
 
     Cell(const Cell& other)
     : NP(other.NP),
       B(other.B), E(other.E),
       UE(other.UE), UP(other.UP),
       Te(other.Te), eta(other.eta),
-      state_(other.state())
+      state_(other.state()), solid_(other.solid_)
     {
     }
 
@@ -106,12 +117,20 @@ struct alignas(64)  Cell
        Te = rhs.Te;
        eta = rhs.eta;
        state_ = rhs.state();
+       solid_ = rhs.solid_;
 
        return *this;
     }
 
     void set_state(PIC::CellState new_state) { state_ = new_state; }
     PIC::CellState state() const { return state_; }
+
+    // A solid cell is a body (a planet), not plasma: the electric field is
+    // zero on its faces (a perfect conductor), so the magnetic field inside
+    // the body, e.g. its own dipole, stays as the task set it. Independent of
+    // state(), which decides only whether particles entering it are removed.
+    void set_solid(bool solid) { solid_ = solid; }
+    bool solid() const { return solid_; }
 
     bool operator==(const Cell& other) const {
         return (this->NP == other.NP &&
@@ -121,7 +140,8 @@ struct alignas(64)  Cell
                 this->UP == other.UP &&
                 this->Te == other.Te &&
                 this->eta == other.eta &&
-                this->state_ == other.state_);
+                this->state_ == other.state_ &&
+                this->solid_ == other.solid_);
     }
 
     double NP;    // ions density (cm^-3)
@@ -135,6 +155,7 @@ struct alignas(64)  Cell
 
 private:
     PIC::CellState state_;
+    bool solid_;
 };
 
 std::ostream& operator<<(std::ostream& out, const Cell& cell);
@@ -191,6 +212,11 @@ public:
             node.UP.x = 0.0;
             node.UP.y = 0.0;
             node.UP.z = 0.0;
+            if constexpr (NodeT::has_face_density)
+            {
+                node.UP_NP = DblVector(0.0, 0.0, 0.0);
+                node.VB = DblVector(0.0, 0.0, 0.0);
+            }
         }
     }
 
@@ -199,13 +225,20 @@ public:
     {
         typedef typename DenstyGridType::NodeType DensityNode;
 
-        for (index_t i = 0; i != data_.size(); ++i)
+        const index_t n = data_.size();
+        #pragma omp parallel for
+        for (index_t i = 0; i < n; ++i)
         {
             const DensityNode& dg_node = dg.data_[i];
             NodeT& node = this->data_[i];
 
             node.NP += dg_node.NP;
             node.UP += dg_node.UP;
+            if constexpr (NodeT::has_face_density && DensityNode::has_face_density)
+            {
+                node.UP_NP += dg_node.UP_NP;
+                node.VB += dg_node.VB;
+            }
         }
     }
 
@@ -215,24 +248,35 @@ public:
         typedef typename DenstyGridType::NodeType DensityNode;
 
         const size_t num_threads = local_grids.size();
-        const size_t num_cells = data_.size();
+        const index_t num_cells = data_.size();
 
         #pragma omp parallel for schedule(static)
-        for (int i = 0; i < (int)num_cells; ++i)
+        for (index_t i = 0; i < num_cells; ++i)
         {
             // Temporary accumulator for thread results
             DensityNode thread_sum;
 
             for (size_t t = 0; t < num_threads; ++t)
             {
-                const auto& cell = local_grids[t].raw_get(i);
+                // All grids have the same size: no bounds check per cell.
+                const auto& cell = local_grids[t].raw_get_unchecked(i);
                 thread_sum.NP += cell.NP;
                 thread_sum.UP += cell.UP;
+                if constexpr (DensityNode::has_face_density)
+                {
+                    thread_sum.UP_NP += cell.UP_NP;
+                    thread_sum.VB += cell.VB;
+                }
             }
 
             // accumulate thread results
             data_[i].NP += thread_sum.NP;
             data_[i].UP += thread_sum.UP;
+            if constexpr (NodeT::has_face_density && DensityNode::has_face_density)
+            {
+                data_[i].UP_NP += thread_sum.UP_NP;
+                data_[i].VB += thread_sum.VB;
+            }
         }
     }
 
@@ -266,6 +310,10 @@ public:
     {
         return data_.at(i);
     }
+
+    // For hot loops that have already validated the index.
+    const NodeT& raw_get_unchecked(size_t i) const { return data_[i]; }
+    NodeT& raw_get_unchecked(size_t i) { return data_[i]; }
 
     const NodeT& at(index_t x, index_t y, index_t z) const
     {

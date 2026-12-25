@@ -26,7 +26,7 @@ public:
     // --- Derived constants used in OpenPIC formulas ---
 
     // Proton charge/mass ratio: e/mp
-    static constexpr double e_mp() { return 2.87175e+14; }
+    static constexpr double e_mp() { return e()/mp(); }
 
     // Coefficient for current density in Maxwell equations: c / (4 * pi * e)
     // Used to convert current/fields

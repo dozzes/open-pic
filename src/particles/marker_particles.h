@@ -6,6 +6,7 @@
 #include <string>
 #include <map>
 #include <deque>
+#include <vector>
 
 class MarkerParticles
 {
@@ -15,6 +16,9 @@ public:
     void insert_idx(const std::string& name, index_t particle_idx);
     void remove_group(const std::string& name);
     void remove_idx(index_t idx);
+    // Drops the given particle indices (ascending) from all marker groups
+    // without renumbering the others.
+    void forget(const std::vector<index_t>& sorted_idx);
     void clear() { markers_ = MapNameToMarkers(); }
     void set_diagnostics(PIC::Diagnostics diag) { diag_ = diag; }
     PIC::Diagnostics diagnostics() { return diag_; }

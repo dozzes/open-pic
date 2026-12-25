@@ -30,13 +30,13 @@ bool is_particle_can_scatter(Particles& particles, index_t p, const Grid& grid, 
     const index_t pi = to_idx((particle.r.x + dr.x), h);
     const index_t pj = to_idx((particle.r.y + dr.y), h);
     const index_t pk = to_idx((particle.r.z + dr.z), h);
-    const PIC::CellState home_cell_state = grid(pi, pj, pk).state();
 
+    // Bounds first: the cell state may be read only for a cell inside the grid.
     const int kd = 1;
     if (pi < kd || pi >= (grid.size_x() - kd) ||
         pj < kd || pj >= (grid.size_y() - kd) ||
         pk < kd || pk >= (grid.size_z() - kd) ||
-        home_cell_state == PIC::cs_absorptive)
+        grid(pi, pj, pk).state() == PIC::cs_absorptive)
     {
         particles.remove_later(p);
         return false;
@@ -45,38 +45,91 @@ bool is_particle_can_scatter(Particles& particles, index_t p, const Grid& grid, 
     return true;
 }
 
+bool particle_walls_on()
+{
+    const auto& p = PIC::Config::parameters();
+    return p.periodic_x || p.periodic_y || p.periodic_z
+        || p.reflect_x_low || p.reflect_x_high
+        || p.reflect_y_low || p.reflect_y_high
+        || p.reflect_z_low || p.reflect_z_high;
+}
+
+namespace {
+
+inline void axis_walls(double& r, double& dr, double& v, double lo, double hi,
+                       bool periodic, bool reflect_lo, bool reflect_hi)
+{
+    const double x2 = r + dr;
+    if (periodic)
+    {
+        if (x2 < lo)        r += hi - lo;
+        else if (x2 >= hi)  r -= hi - lo;
+    }
+    else if (reflect_lo && x2 < lo)
+    {
+        r = 2.0 * lo - r; dr = -dr; v = -v;
+    }
+    else if (reflect_hi && x2 >= hi)
+    {
+        r = 2.0 * hi - r; dr = -dr; v = -v;
+    }
+}
+
+} // namespace
+
+void apply_particle_walls(Particle& particle, DblVector& dr, const Grid& grid)
+{
+    const auto& p = PIC::Config::parameters();
+    const double h = PIC::Config::h();
+    axis_walls(particle.r.x, dr.x, particle.v.x, h, (grid.size_x() - 1) * h,
+               p.periodic_x, p.reflect_x_low, p.reflect_x_high);
+    axis_walls(particle.r.y, dr.y, particle.v.y, h, (grid.size_y() - 1) * h,
+               p.periodic_y, p.reflect_y_low, p.reflect_y_high);
+    axis_walls(particle.r.z, dr.z, particle.v.z, h, (grid.size_z() - 1) * h,
+               p.periodic_z, p.reflect_z_low, p.reflect_z_high);
+}
+
 bool is_particle_can_move(Particles& particles, index_t p, const Grid& grid)
 {
-    if (!is_particle_can_scatter(particles, p, grid, DblVector()))
+    if (particles.is_inactive(p))
         return false;
 
-    const double h = PIC::Config::h();
     Particle& particle = particles[p];
+    const double h = PIC::Config::h();
     const index_t pi = to_idx(particle.r.x, h);
     const index_t pj = to_idx(particle.r.y, h);
     const index_t pk = to_idx(particle.r.z, h);
 
-    if (pi >= grid.size_x() || pj >= grid.size_y() || pk >= grid.size_z())
+    // The dr = 0 case of is_particle_can_scatter, in one pass. Bounds first:
+    // a negative coordinate wraps to a huge index_t.
+    const index_t kd = 1;
+    if (pi < kd || pi >= (grid.size_x() - kd) ||
+        pj < kd || pj >= (grid.size_y() - kd) ||
+        pk < kd || pk >= (grid.size_z() - kd))
+    {
+        particles.remove_later(p);
         return false;
+    }
 
     const PIC::CellState home_cell_state = grid(pi, pj, pk).state();
     if (home_cell_state == PIC::cs_active)
         return true;
 
-    if (home_cell_state == PIC::cs_custom)
+    if (home_cell_state == PIC::cs_absorptive)
     {
-        bool valid = false;
-
-        #pragma omp critical(lua_access)
-        {
-            valid = lua_validate_particle(particle);
-        }
-
-        return valid;
+        particles.remove_later(p);
+        return false;
     }
 
-    // never reach here
-    return false;
+    // cs_custom: the Lua script decides.
+    bool valid = false;
+
+    #pragma omp critical(lua_access)
+    {
+        valid = lua_validate_particle(particle);
+    }
+
+    return valid;
 }
 
 bool check_particle_move(const Particle& particle, const Grid& grid, const DblVector& dr)

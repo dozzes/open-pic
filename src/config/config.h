@@ -75,6 +75,10 @@ public:
         bool save_grid_x_plains;
         bool save_grid_y_plains;
         bool save_grid_z_plains;
+        // -1: save every level of the direction; >= 0: only this level.
+        int save_grid_x_plain_index = -1;
+        int save_grid_y_plain_index = -1;
+        int save_grid_z_plain_index = -1;
 
         string os_name;
         index_t process_num;
@@ -97,6 +101,48 @@ public:
         double Spitzer_Te_ref; // Reference temperature (K) at which resistivity is defined.
                                // eta(Te) = resistivity * (Spitzer_Te_ref / Te)^1.5
                                // Set to 0 to disable Spitzer scaling (constant resistivity).
+        double Te_isothermal = 0.0;    // Isothermal electrons at this temperature (K):
+                                       // grad(Pe)/(e n) = k_B Te grad(ln n)/e.
+                                       // 0 = the per-cell Te map (cold unless set).
+        double body_resistivity = 0.0; // Lower bound of eta in solid cells and in the
+                                       // two layers of cells around them (0 = off).
+        double wall_resistivity = 0.0; // Lower bound of eta in the three layers of cells
+                                       // next to a reflecting wall (0 = off).
+        double hyper_resistivity = 0.0; // eta_h (s cm^2): E += -eta_h lap(J) on the faces
+                                        // where n > dens_cutoff, i.e.
+                                        // dB/dt = -(c^2 eta_h/4 pi) lap^2 B. It damps the
+                                        // grid-scale modes as k^4 (the 2h modes along B
+                                        // that the face-averaged Hall term leaves
+                                        // undamped) and keeps div B. Explicit: with
+                                        // D = c^2 eta_h/(4 pi), D (12/h^2)^2 dt < ~2.8 per
+                                        // substep. 0 = off.
+        bool momentum_conserving_E = false; // Ion part of -(Ue x B)/c in Ohm's law from the
+                                            // deposited <v x B(r_p)> (see calc_electric_field);
+                                            // false = the face averages Ui x B. Opt-in: it
+                                            // removes the momentum residue of a 1D shock ramp,
+                                            // but is noisier (no face averaging) and ran away
+                                            // in OPEN_MAGNETOSPHERE (pile-up at the z walls).
+        int field_substeps = 0;  // Faraday's law per half step: 0 = one explicit step with
+                                 // the E of the time step (undamped waves grow by
+                                 // 1 + (omega tau)^2 per step; grid whistlers need the cell
+                                 // resistivity or the Local_CFL density floor); n > 0 =
+                                 // n RK4 substeps, E recomputed from B at each stage with
+                                 // the ion moments held (stable for omega tau/(2n) < 2.8).
+        bool time_centered_push = true;  // Ions pushed with B^n and E^n (ion moments
+                                         // extrapolated to n), then B from n to n+1
+                                         // with the moments of n+1/2; false = the
+                                         // legacy loop (push with B^{n+1/2} and the
+                                         // moments of n-1/2: first order in tau, it
+                                         // damps L waves and drives R waves).
+        // Boundaries other than the Lua callbacks (see grid/boundary.h).
+        // Periodic axis: the particle domain [h, (n-1) h) has period (n-2) h,
+        // ghost layers 0 and n-1 copy layers n-2 and 1, particles wrap round
+        // and deposit onto the periodic image. Reflecting side: a particle
+        // crossing the domain face there is mirrored (specular reflection).
+        bool periodic_x = false, periodic_y = false, periodic_z = false;
+        bool reflect_x_low = false, reflect_x_high = false;
+        bool reflect_y_low = false, reflect_y_high = false;
+        bool reflect_z_low = false, reflect_z_high = false;
         CFLSeverity CFL_severity;
     }; 
 
@@ -130,6 +176,9 @@ public:
     static bool save_grid_x_plains() { return params.save_grid_x_plains; }
     static bool save_grid_y_plains() { return params.save_grid_y_plains; }
     static bool save_grid_z_plains() { return params.save_grid_z_plains; }
+    static int save_grid_x_plain_index() { return params.save_grid_x_plain_index; }
+    static int save_grid_y_plain_index() { return params.save_grid_y_plain_index; }
+    static int save_grid_z_plain_index() { return params.save_grid_z_plain_index; }
 
     static string os_name()       { return params.os_name; }
     static index_t process_num()  { return params.process_num; }

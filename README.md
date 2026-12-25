@@ -1,32 +1,246 @@
-========
-open-pic
-========
+# open-pic
 
-open-pic is a 3D [Particle-In-Cell (PIC) code](https://en.wikipedia.org/wiki/Particle-in-cell)
-for collisionless plasma simulation.
-Depends on luabind and boost libraries.
+open-pic is a 3D hybrid [particle-in-cell](https://en.wikipedia.org/wiki/Particle-in-cell)
+code for collisionless plasma. Ions are particles; electrons are a massless
+fluid that keeps the plasma quasi-neutral. The magnetic field follows
+Faraday's law and the electric field follows Ohm's law, so the code resolves
+ion scales (the ion inertial length and gyroradius) and not electron ones.
 
+The engine is written in C++ with OpenMP. A simulation is described by a Lua
+script: the grid, the fields, the particles, the boundaries and the output.
 
-Build steps for Ubuntu 18:
+## Requirements
 
-Install lua
-   sudo apt-get install lua5.1
+- CMake 3.18 or newer
+- a C++ compiler with OpenMP: Visual Studio 2022 or newer on Windows, GCC or
+  Clang on Linux
+- an internet connection for the first configure: CMake downloads Lua 5.4.8,
+  sol2 3.3.0 and fmt 10.2.1
 
-1. Extract /3rdparty/3rdparty.tar.xz ti the same directory
-2. In Makefile and setup.sh set the OPIC_DIR to your local repo directory path
-3. Run
-      make
-   in your local repo directory path
-4. Make sure that the "opic" binary eecutable is created.
-5. Copy "opic" file to /sim/m15d1 
-      cp ./opic ./sim/m15d1/
-6. Run comands listed setup.sh commands in your terminal
-7. Run
-    cd ./sim/m15d1
-8. Run open-pic sumulation
-    opic main.lua
+Build on the machine that will run the code. GCC and Clang use every
+instruction the local CPU has (`-march=native`), so the executable may fail
+with "Illegal instruction" on another computer. The Visual Studio build needs
+a CPU with AVX2 (most since 2013-2015).
 
+## Build
 
-See "main.lua" and other Lua scripts for simulation flow control.
+Get the sources:
 
-General information about open-pic can be found on comphys.narod.ru.
+```
+git clone https://github.com/dozzes/open-pic.git
+cd open-pic
+```
+
+Windows, from the repository root:
+
+```
+cmake -S . -B build
+cmake --build build --config Release
+```
+
+The executable is `build/bin/Release/open-pic.exe`.
+
+Linux, from the repository root:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+```
+
+The executable is `build/bin/open-pic`. `build.sh` runs the same commands, but
+deletes an existing `build` directory first.
+
+## First run
+
+Output files go to the current directory, so start each run in its own one.
+From the repository root on Windows, in PowerShell:
+
+```
+mkdir run
+cd run
+../build/bin/Release/open-pic.exe ../sim/tasks/01_BASELINE/CLOUD_EXPANSION/main.lua
+```
+
+On Linux the executable is `../build/bin/open-pic`.
+
+This case expands a dense plasma cloud into a magnetised background: 41^3
+cells, about 485,000 particles, 380 steps. It takes about a minute on a desktop
+computer and writes about 50 MB. The run is complete when it prints
+`Finished!`.
+
+The code uses all processor threads. Set `OMP_NUM_THREADS` to use fewer. After
+an error the program waits for a key; set `OPIC_NO_PAUSE=1` for batch runs.
+
+## Output
+
+| file | contents |
+|------|----------|
+| `<group>_<axis>_<level>_grd_<step>.dat` | one grid plane, for example `all_z_20_grd_380.dat`: plane 20 along z, step 380 |
+| `<group>_xyz_grd_<step>.dat` | the whole grid, with `save_whole_grid` |
+| `<group>_parts_<step>.dat` | particles, for groups with `Diagnostics.save_positions` (no header line) |
+| `monitor.txt` | time series of the extreme field, density and velocity values |
+| `lua_params.txt` | the run parameters written by the script |
+| `opic_config.txt` | all engine parameters |
+| `opic_trace.log` | the engine log |
+
+`<group>` is the name of a particle group, or `all` for all ions together.
+
+Grid files are tab-separated text with a header line:
+
+| columns | contents | unit |
+|---------|----------|------|
+| `X Y Z` | position | `L_scale` |
+| `NP` | ion charge density divided by e (the ion density when Z = 1) | `N_scale` |
+| `B Bx By Bz` | magnetic field | `B_scale` |
+| `E Ex Ey Ez`, `div(E)` | electric field and its divergence | `E_scale`, `E_scale/L_scale` |
+| `UP UPx UPy UPz` | mean ion velocity | `U_scale` |
+| `Ma` | ion speed over the local Alfven speed (proton mass) | |
+| `UE UEx UEy UEz` | electron velocity | `U_scale` |
+| `Te` | electron temperature | `Spitzer_Te_ref`, else `Te_isothermal`, else K |
+| `c_Wpi` | local ion inertial length (protons) | cm |
+
+A column without a component letter (`B`, `E`, `UP`, `UE`) is the magnitude. In
+the file of one group, `NP`, `UP` and `c_Wpi` are those of the group; `B`, `E`,
+`UE`, `Te` and the Alfven speed in `Ma` are those of the whole plasma.
+
+The scales are engine parameters. `plasma.set_scales` sets them to the ion
+inertial length di, the Alfven speed VA, the density n0 and the field B0 of a
+reference plasma, and E to VA B0 / c.
+
+To plot the density in the plane z = 20 at the last step of the first run
+(needs Python with numpy and matplotlib):
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+
+d = np.genfromtxt("all_z_20_grd_380.dat", names=True)
+plt.tripcolor(d["X"], d["Y"], d["NP"])
+plt.gca().set_aspect("equal")
+plt.colorbar(label="n / n0")
+plt.xlabel("x / di")
+plt.ylabel("y / di")
+plt.savefig("density.png")
+```
+
+## Write your own simulation
+
+The easiest start is to copy the closest case from `sim/tasks`. The script
+below is a small complete one: a plasma ball expanding across a uniform
+magnetic field. Save it as `sim/tasks/01_BASELINE/MY_CASE/main.lua` and run it
+in the same way as the first case.
+
+```lua
+-- Find sim/lib relative to this script.
+local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
+package.path = here .. "../../../lib/?.lua;" .. package.path
+
+local plasma    = require("plasma")
+local loading   = require("loading")
+local callbacks = require("callbacks")
+local monitor   = require("monitor")
+local em_field  = require("em_field")
+
+-- Background plasma (CGS units): density in cm^-3, field in G.
+local n0, B0 = 1.0e14, 100.0
+local sp = plasma.species{ dens = n0, B = B0 }   -- sp.di, sp.VA, sp.Wci, ...
+
+-- Grid: 25^3 cells of one ion inertial length, B along z.
+local h, N = sp.di, 25
+pic_grid.step = h
+pic_grid:resize(N, N, N)
+em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
+
+-- Particle groups: name, charge (e), mass (proton masses), output.
+pic_particle_groups:create_group("backgr", 1.0, 1.0, Diagnostics.save_grid_values)
+pic_particle_groups:create_group("cloud",  1.0, 1.0, Diagnostics.save_grid_values)
+
+-- A ball of radius R expanding at up to V; the background fills the rest.
+local c, R, V = 0.5*pic_grid:length_x(), 4.0*h, 2.0*sp.VA
+local inside = loading.ball(R, c, c, c)
+loading.lattice{ group = "backgr", dens = n0, d = h/2,
+                 keep = function(x, y, z) return not inside(x, y, z) end }
+loading.lattice{ group = "cloud", dens = 5.0*n0, d = h/3, keep = inside,
+                 v = loading.radial_velocity(V, R, c, c, c) }
+
+-- Time step and number of steps.
+pic_parameters.tau = monitor.time_step{ sp = sp, h = h, V = V, B_max = 2.0*B0 }
+pic_parameters.time_steps = plasma.steps(100)
+
+-- Solver: resistivity damps grid-scale waves, the floor protects vacuum cells.
+pic_parameters.push_method    = ParticlePushAlg.Boris
+pic_parameters.grid_threshold = GridThreshold.Local_CFL
+pic_parameters.cfl_severity   = CFLSeverity.Stop
+pic_parameters.dens_cutoff    = 0.05*n0
+pic_parameters.resistivity    = plasma.cell_resistivity(sp, h, 0.25)
+
+-- Output: the central planes every 20 steps, in units of di, VA, n0 and B0.
+plasma.save_planes{ every = 20 }
+plasma.set_scales(sp)
+
+-- Boundary conditions (zero gradient) and the time series in monitor.txt.
+callbacks.install()
+monitor.install{ sp = sp, every = 10 }
+```
+
+Things to know when you change it:
+
+- All input is in CGS units.
+- Outer boundaries are open by default: particles that reach them are removed.
+  `pic_parameters.periodic_x` makes an axis periodic, and
+  `pic_parameters.reflect_x_low` or `reflect_x_high` puts a wall on one side;
+  `y` and `z` work the same way.
+- Electrons are cold by default. `pic_parameters.Te_isothermal` gives them a
+  constant temperature (K).
+- A run stops with an error when a field value is no longer finite, or, with
+  `CFLSeverity.Stop`, when a particle would move more than half a cell in
+  half a time step. `monitor.txt` usually shows the field or density growing
+  before that. Try a smaller `tau`, a higher `resistivity` or a higher `dens_cutoff`.
+- Without `plasma.save_planes`, turning on a plane output writes every plane of
+  that direction, which quickly takes gigabytes.
+
+[sim/README.md](sim/README.md) lists the cases, the engine parameters and the
+Lua modules, and gives advice on the time step and resistivity. All parameters
+are in [src/config/config.h](src/config/config.h), and each module in `sim/lib`
+starts with a description of its functions.
+
+## Tests
+
+From the `build` directory:
+
+```
+ctest -C Release -L smoke            # every simulation for 5 steps
+ctest -C Release -L verification     # comparison with theory, tens of minutes
+```
+
+To run one verification case, or all cases of a directory, use the script from
+the repository root (Python 3.9 or newer):
+
+```
+python tools/run_verification.py ION_ACOUSTIC
+python tools/run_verification.py sim/tasks/04_VERIFICATION
+```
+
+It prints the verdict of each case and exits with 0 when all of them passed.
+`--list` shows the selected cases without running them, `--help` the other
+options.
+
+The verification results are shown in `docs/verification.html`, which opens in
+a browser.
+
+## Repository layout
+
+| path | contents |
+|------|----------|
+| `src/` | the C++ engine |
+| `sim/tasks/` | simulation and verification cases, one `main.lua` each |
+| `sim/lib/` | Lua modules shared by the cases |
+| `docs/` | the verification page |
+| `tools/` | scripts that run the verification cases and build the verification page |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+General information about open-pic can be found on
+[comphys.narod.ru](https://comphys.narod.ru).

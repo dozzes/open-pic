@@ -1,0 +1,191 @@
+# sim — simulation cases
+
+```
+sim/
+  lib/      shared Lua modules (put on package.path by each case)
+  tasks/
+    01_BASELINE/         CLOUD_EXPANSION, TWO_SPECIES_EXPANSION, BANDLE
+    02_BG_FLOW/          CLOUD_IN_FLOW, ARTIFICIAL_COMET
+    03_DIPOLE/           FLOW_ON_DIPOLE, MOON_IN_WIND, OPEN_MAGNETOSPHERE
+    04_VERIFICATION/     self-checking tests (CTest label "verification")
+    05_COLLIDING_BEAMS/  HEADON
+    06_MAGNETIZED_FLOWS/ JET_ACROSS_B, MAGNETIC_NOZZLE
+    07_SHOCKS/           PERPENDICULAR_SHOCK
+    08_PERIODIC/         KELVIN_HELMHOLTZ
+```
+
+Each case is one `main.lua`. Its header says what is simulated, the
+parameters, the reference values and the output. A case finds `sim/lib`
+relative to its own path, so it can be run from any directory; the output
+goes to the current one.
+
+## Cases
+
+| case | what it shows |
+|------|---------------|
+| 01 CLOUD_EXPANSION | dense plasma cloud expanding into a magnetised background; diamagnetic cavity |
+| 01 TWO_SPECIES_EXPANSION | H+ / C+ cloud: the species separate across B by their gyroradii |
+| 02 CLOUD_IN_FLOW | cloud expanding into a flowing magnetised background |
+| 02 ARTIFICIAL_COMET | ions born in a flow (photo-ionised barium release): pickup, deflection, tail |
+| 03 FLOW_ON_DIPOLE | super-Alfvénic flow on a planetary dipole: bow shock, magnetopause |
+| 03 MOON_IN_WIND | unmagnetised absorbing body: wake, refilling along B (isothermal electrons) |
+| 03 OPEN_MAGNETOSPHERE | dipole with southward IMF: dayside null, open field lines, cusps |
+| 05 HEADON | two dense plasmoids colliding head-on across B |
+| 06 JET_ACROSS_B | high-beta jet crossing B: polarisation, E x B drift, erosion |
+| 06 MAGNETIC_NOZZLE | plasma leaving a coil field: detachment, thrust efficiency eta |
+| 07 PERPENDICULAR_SHOCK | flow driven into a wall: shock speed and jump vs Rankine-Hugoniot, momentum and energy balance |
+| 08 KELVIN_HELMHOLTZ | shear layer across B (U = VA/2, M = 0.41): growth 0.022 Wci = 0.69 of the incompressible tanh layer (compressibility), roll-up, mixing |
+
+Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
+
+| case | checks |
+|------|--------|
+| UNIFORM_EQUILIBRIUM | a uniform plasma at rest stays at rest |
+| FLOW_ACROSS_B | a uniform flow across B with inflow keeps E = -V x B / c |
+| GYRATION_EXB | test-particle gyration and E x B drift |
+| FIELD_LOOP_DIVB | div B stays at round-off |
+| PARALLEL_WAVES | L / R wave frequencies vs the scheme dispersion |
+| WAVE_DISPERSION | L and R wave frequencies from k di << 1 to k di > 1 vs the hybrid dispersion |
+| ION_ACOUSTIC | ion-acoustic speed with isothermal electrons |
+| ISOTHERMAL_CURL_FREE | the electron pressure field makes no B |
+| ION_BEAM_INSTABILITY | growth rate and frequency of the right-hand resonant ion beam instability vs linear theory |
+| ION_BEAM_NONRESONANT | growth rate and frequency of the non-resonant ion beam instability vs linear theory, momentum along B0 |
+| EMIC_INSTABILITY | growth rate and frequency of the ion-cyclotron instability (T_perp > T_par) vs linear theory, end state near marginal stability |
+| FIREHOSE_INSTABILITY | growth rate and frequency of the parallel firehose instability (T_par > T_perp) vs linear theory, end state near marginal stability |
+| GRID_ANISOTROPY | L and R waves along the grid diagonal: frequencies vs the same \|k\| along an axis (anisotropy within 3 %), no damping |
+| GEM_RECONNECTION | GEM challenge (Harris sheet, Birn et al. 2001): onset time, peak dpsi/dt vs the published hybrid runs, rate with upstream B and V_A, saturated flux, Hall quadrupole; localized eta at the X line (massless electrons give no other non-ideal E), hyper-resistivity against the 2h mode along B |
+| FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection stays fast with the guide field B0 |
+| SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot, overshoot, reflected ions |
+| SHOCK_QUASI_PARALLEL | theta_Bn = 30°, M_A ~ 4.2: jumps, upstream waves driven by the backstreaming ions |
+| SHOCK_WHISTLER_PRECURSOR | theta_Bn = 45°, M_A ~ 1.9: phase-standing whistler precursor, its wavelength vs the dispersion relation |
+| KELVIN_HELMHOLTZ_HALL | linear KH growth vs the compressible linear theory (Wronskian shooting), both signs of B0 . (curl U): the Hall asymmetry |
+| KELVIN_HELMHOLTZ_PAIRING | two vortices merge (subharmonic): the growth of the k/2 mode and the pairing time |
+| DIAMAGNETIC_CAVITY_3D | a dense cloud expanding at 0.8 VA into a magnetised background in 3D: the cavity across B stays within the energy bound (2/3)^(1/3) R_B, stretches along B and closes |
+| ORSZAG_TANG | the Orszag-Tang vortex: K and W vs a Hall-MHD reference (`tools/hall_mhd_reference.py --problem ot`), energy budget with Ohmic heat |
+| DECAYING_TURBULENCE | decaying 2.5D Alfvénic turbulence: K, W, the high-k share of the magnetic power and the shell spectrum vs a Hall-MHD reference (`--problem turb`) |
+| WHISTLER_SUBSTEPS | growth of every grid whistler per RK4 sub-step vs n ln\|R(iy)\|^2; the discrete w_max is 4/h^2 (B0 along an axis), not the 12/h^2 of `Local_CFL` |
+| LOW_DENSITY_REGION | a rarefied slab: `GridThreshold.Local_CFL` raises the solver density and keeps it stable; with `Min_Density` the grid whistler runs away there |
+
+## Running
+
+```
+mkdir run && cd run
+open-pic ../sim/tasks/03_DIPOLE/FLOW_ON_DIPOLE/main.lua
+```
+
+Environment variables:
+
+| variable              | effect                                                          |
+|-----------------------|-----------------------------------------------------------------|
+| `OPIC_NO_PAUSE=1`     | do not wait for a key at exit (batch runs, CTest)               |
+| `OPIC_MAX_STEPS=N`    | cap the number of time steps (smoke runs)                       |
+| `OPIC_RAW_GRID_STEPS=N` | dump the whole raw grid (`gridz_*.dat`) for the first N steps |
+
+Tests, from the build directory (a new case directory needs a CMake
+reconfigure to be picked up):
+
+```
+ctest -C Release -L verification     # the 04_VERIFICATION cases
+ctest -C Release -L smoke            # every other case for 5 steps
+```
+
+One verification case, several, or all cases of a directory, from the
+repository root (no reconfigure needed for new cases):
+
+```
+python tools/run_verification.py ION_ACOUSTIC                  # by name
+python tools/run_verification.py "SHOCK_*" GYRATION_EXB        # patterns, several cases
+python tools/run_verification.py sim/tasks/04_VERIFICATION     # every case below a directory
+```
+
+The results go to `build/tests/verification/<CASE>`, as with CTest. In a
+directory, scripts that give no verdict through `verify` are skipped.
+`-j N` sets how many cases run at the same time, `--exe` the executable,
+`--list` only shows the selection.
+
+A verification case writes `verification_result.txt` as well, plus
+`series_*.csv` curves (`verify.series`). `docs/verification.html` shows
+them next to the exact answers; rebuild it from the repository root after
+the tests:
+
+```
+python tools/make_verification_page.py --runs <build>/tests/verification
+python tools/make_verification_page.py --exe <path to open-pic executable>   # runs the cases itself
+```
+
+## Engine parameters used by the cases
+
+Set on `pic_parameters` (see `src/config/config.h` for all of them).
+
+| parameter | meaning |
+|-----------|---------|
+| `resistivity`, `Spitzer_Te_ref` | uniform (or Spitzer-scaled) resistivity; `plasma.cell_resistivity` gives a value per cell Reynolds number |
+| `body_resistivity` | lower bound of eta in solid cells and two layers round them |
+| `wall_resistivity` | lower bound of eta in the three layers of cells next to a reflecting wall: with little eta a grid mode grows from a zero-gradient wall (a warm plasma at rest runs away in ~20/Wci, faster where n is low; stable with periodic boundaries) |
+| `hyper_resistivity` | eta_h (s cm^2): E += -eta_h lap(J), so dB/dt = -(c^2 eta_h/4 pi) lap^2 B; damps grid-scale modes as k^4 and leaves k di ~ 1 almost untouched (`reconnection.resistivity` sets it from `alpha_h`, D = alpha_h VA h^3); 0 = off |
+| `Te_isothermal` | isothermal electrons at this Te (K): E gets -k Te grad(ln n)/e; `plasma.isothermal_electrons` |
+| `periodic_x/y/z` | periodic axis: period (n-2) h, ghost layers copy the opposite interior layer, particles wrap |
+| `reflect_x_low` ... `reflect_z_high` | reflecting (specular) wall on that side; the deposit is folded back at the wall, and the field nodes on the wall plane copy the first node inside (on both sides alike) |
+| `momentum_conserving_E` | off by default. The ion part of -(Ue x B)/c is built from the deposited <v x B(r_p)> instead of face averages, so the ions feel no net force from their own convection field (exact y-momentum in a 1D perpendicular shock). It is noisier, makes the cold-drift grid instability ~1.4x faster and ran away in OPEN_MAGNETOSPHERE; use it for planar problems where the momentum balance is the point (PERPENDICULAR_SHOCK) |
+| `time_centered_push` | on by default. Ions are pushed with B and E at step n (ion moments extrapolated to n), then B advances to n+1 with the moments of n+1/2. Off: the legacy loop, first order in tau, which damps L waves and drives R waves |
+| `field_substeps` | 0 (default): the legacy explicit B step. n > 0: n RK4 substeps per half step, E recomputed from B at every stage with the ion moments held; stable for w tau/(2n) < 2.8 without resistivity, so a small eta (or none) will do |
+| `grid_threshold`, `cfl_severity`, `dens_cutoff` | vacuum threshold of the field solver (`Local_CFL` raises the density used in rarefied, strongly magnetised cells) |
+
+The electron energy equation is off: Te is zero unless `Te_isothermal` is
+set, and the Ohmic heat eta J^2 leaves the model (see the energy balance in
+PERPENDICULAR_SHOCK).
+
+## lib
+
+| module        | contents                                                                      |
+|---------------|-------------------------------------------------------------------------------|
+| `plasma`      | species and scales (`species`, `set_scales`), `steps`, `log`, `write_params`, `save_planes` (one x/y/z plane per save), `cell_resistivity`, `Te_of_beta`, `sound_speed`, `isothermal_electrons` |
+| `loading`     | `domain`, quiet `lattice` loading (constant or per-position velocity), `ball`/`ellipsoid` masks, `radial_velocity`, `inflow_x` injector, `gaussian` and `maxwellian` (private generator, reproducible) |
+| `em_field`    | uniform fields, dipoles, `planet_dipole_imf` (divergence-free dipole + IMF, solid absorbing body), `from_potential`, `coil_potential`, `in_body` |
+| `callbacks`   | `install` (zero-gradient boundaries by default), `on_begin`, `on_end`, `on_moved` |
+| `monitor`     | `install` (max\|B\|, max/min NP, max\|UP\| to `monitor.txt`), `group_moments`, `time_step` (advection, sound, gyration and whistler limits) |
+| `verify`      | `start`, `check`, `check_close`, `info`, `at_last_step`, `finish`, `fit_slope` and field helpers |
+| `linear`      | complex arithmetic, plasma dispersion function `Z`, parallel kinetic dispersion `parallel_D`, root finders (`solve`, `parallel_root`, `fastest`), `shear_mode` (compressible KH eigenvalue) |
+| `parallel_instability` | `run`: a kinetic instability along B0 in a periodic 1D box, growth and frequency vs `linear` |
+| `shock`       | `rankine_hugoniot`, `precursor_k` (standing whistler), `run`: a quasi-1D piston-driven shock, Rankine-Hugoniot checks from the measured fluxes |
+| `reconnection`| `box` (2.5D sheet box), `set_B` from Az, `resistivity` (static cell eta: background, gaussian at the X line, walls; optional hyper-resistivity), `flux`, `quadrupole`, `upstream`, `track` (flux, rate and Hall-field series, standard checks) |
+| `bound_cond`, `cgs`, `diag`, `init_species`, `parts_count`, `print_mpi` | older helpers used by BANDLE |
+
+## Notes for new cases
+
+* Time step: `monitor.time_step{sp, h, V, B_max, Te}`. The legacy field step
+  is explicit Euler: grid-scale whistlers grow by 1 + (w tau)^2 per step and
+  need damping: set `pic_parameters.resistivity =
+  plasma.cell_resistivity(sp, h, 0.25)` (cell magnetic Reynolds number 4)
+  in any case with strong compressions, and keep tau under the damped
+  whistler limit, tau Wci < 0.8 alpha/(6 (di/h)^3) for a warm plasma at rest
+  (KELVIN_HELMHOLTZ).
+* Where that eta is too large for the physics (a current sheet diffuses in
+  ~lambda^2/D), use `field_substeps` instead: tau from the particles alone,
+  n from the fastest grid whistler, n >= 1.5 w_max tau/(2 * 2.8) with
+  w_max = 12 (di/h)^2 (n0/n_min) (B_max/B0) Wci (the continuum bound; the
+  discrete scheme tops out at 4 (di/h)^2 for B0 along an axis, see
+  04_VERIFICATION/WHISTLER_SUBSTEPS, so this is safe by a factor ~3), a small cell resistivity
+  (alpha ~ 0.01) and, with reflecting walls, `wall_resistivity` (alpha
+  0.25). Even so a grid-scale mode grows at a field null
+  (the centre of a current sheet) after some 40/Wci at alpha = 0.01, and
+  sooner with less eta.
+* A 2h mode along B has zero whistler frequency in the discrete Hall term
+  (the face averages of J vanish at k h = pi), so neither the substeps nor
+  a moderate eta stop it; it grows where reconnection outflows pile up the
+  field (GEM_RECONNECTION, at any h). `hyper_resistivity` (D = 0.1 VA h^3)
+  damps it at ~5 Wci and leaves the ion scale alone.
+* `GridThreshold.Local_CFL` raises the density used by the field solver in
+  rarefied, strongly magnetised cells (cavities, near a dipole) so that the
+  Alfvén and the whistler limits (resistively damped for the legacy step,
+  the RK4 bound with `field_substeps`) hold there.
+* A body (`em_field.planet_dipole_imf` marks its cells solid) needs a
+  resistive layer round it: `pic_parameters.body_resistivity =
+  plasma.cell_resistivity(sp, h, 2.0)` (see 03_DIPOLE/FLOW_ON_DIPOLE).
+* A cold quiet lattice drifting across B is unstable on the grid (growth
+  ~0.03 per step, O(1) after ~1000 steps): give a drifting plasma some
+  temperature, or keep such runs short (see 04_VERIFICATION/FLOW_ACROSS_B).
+* The ion push uses E - eta J: the resistive field is a friction between
+  the electrons and the ions and does not accelerate the plasma as a whole.
+* Use `plasma.save_planes` rather than whole-grid saves: a 3D grid dump every
+  step quickly reaches gigabytes.
