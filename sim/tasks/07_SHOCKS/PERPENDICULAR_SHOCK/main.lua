@@ -1,7 +1,7 @@
 --[[
    PERPENDICULAR SHOCK: a flow driven into a wall across B
 
-   A cold plasma flow (n0, U along x) carries the field B0 along z (and
+   A nearly cold plasma flow (n0, U along x) carries the field B0 along z (and
    E = (0, U B0/c, 0)) into a reflecting wall at x_max (reflect_x_high).
    The plasma piled up at the wall comes to rest, and a fast magnetosonic
    shock runs upstream from the wall with the speed V_s. In the wall frame
@@ -9,18 +9,31 @@
       V_s = U / (r - 1),     r = n2/n1 = B2/B1,
    and in the shock frame the flow enters at u1 = U r / (r - 1).
 
-   Rankine-Hugoniot for a perpendicular shock with a cold upstream
-   (units rho1 = 1, VA = 1, M = u1/VA, B2/B1 = r):
-      p2 = M^2 (1 - 1/r) + (1 - r^2)/2
-      M^2/2 + 1 = M^2/(2 r^2) + gamma/(gamma - 1) p2/r + r
+   Rankine-Hugoniot for a perpendicular shock (units rho1 = 1, VA = 1,
+   M = u1/VA, B2/B1 = r, upstream ion pressure p1 = (vth/VA)^2):
+      p2 = p1 + M^2 (1 - 1/r) + (1 - r^2)/2
+      M^2/2 + gamma/(gamma - 1) p1 + 1 = M^2/(2 r^2) + gamma/(gamma - 1) p2/r + r
    With u1 = U r/(r - 1) this is solved for r at the given U (bisection).
    The ion gyration behind a perpendicular shock heats two degrees of
    freedom (gamma = 2); full isotropisation would give gamma = 5/3. Both are
-   computed, and the cold-downstream limit p2 = 0 (mass, momentum and flux
-   only: (r - 1)^2 (r + 1) = 2 U^2 r), because here the shock (M ~ 2,
+   computed, and the cold limit: ions compressed adiabatically, p2 = p1 r^2
+   (mass, momentum and flux only: (r - 1)^2 (r + 1) (1 + 2 p1) = 2 U^2 r), because here the shock (M ~ 2,
    subcritical) is dissipated mostly by the cell resistivity, and its Ohmic
    heat goes to the electrons, whose energy equation is off (Te stays 0):
-   that energy leaves the model. The measured r lies between the two.
+   that energy leaves the model. The ions are heated little, so r and V_s
+   should come out close to the cold limit.
+
+   The resistivity (alpha = 0.5) has to keep the ramp wider than a cell.
+   With alpha = 0.25 it is not resolved: the energy balance comes out above
+   1 early in the run and V_s = 0.80 VA falls below the cold limit. On a
+   shorter box (80 di) alpha = 0.5 gives V_s = 0.85 VA, r = 2.21, and the
+   same resistivity on a grid of h = di/2 gives 0.86 VA and 2.15 (cold
+   limit 0.855 and 2.17).
+
+   The ions have a small thermal spread, vth = 0.1 VA. A cold quiet lattice
+   is unstable on the grid (04_VERIFICATION/FLOW_ACROSS_B): with vth = 0 grid
+   noise broke out behind the ramp at t ~ 60/Wci and the mass flux through
+   the shock no longer closed (7 %).
 
    Momentum: in 1D Jx = 0, so the plasma as a whole feels no force along y
    and the total ion y-momentum must stay zero. Two engine defects broke
@@ -65,6 +78,8 @@ pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 
 local U = 1.0*sp.VA
+local vth = 0.1*sp.VA                          -- ion thermal speed (per component)
+local p1 = (vth/sp.VA)^2                       -- upstream ion pressure, n0 mi VA^2
 em_field.uniform_field(pic_grid, 0.0, U*B0/plasma.c, 0.0, 0.0, 0.0, B0)
 
 pic_parameters.periodic_y     = true
@@ -76,8 +91,8 @@ local x1, x2 = loading.domain(pic_grid)
 -- Rankine-Hugoniot at the given wall-frame speed U (in VA)
 local function rh_residual(r, Ua, gamma)
    local M  = Ua*r/(r - 1.0)
-   local p2 = M*M*(1.0 - 1.0/r) + 0.5*(1.0 - r*r)
-   return 0.5*M*M + 1.0 - 0.5*M*M/(r*r) - gamma/(gamma - 1.0)*p2/r - r
+   local p2 = p1 + M*M*(1.0 - 1.0/r) + 0.5*(1.0 - r*r)
+   return 0.5*M*M + gamma/(gamma - 1.0)*p1 + 1.0 - 0.5*M*M/(r*r) - gamma/(gamma - 1.0)*p2/r - r
 end
 local function rh(Ua, gamma)
    local r_max = (gamma + 1.0)/(gamma - 1.0)
@@ -102,11 +117,11 @@ local function rh(Ua, gamma)
 end
 local Ua = U/sp.VA
 local r2, r53 = rh(Ua, 2.0), rh(Ua, 5.0/3.0)
--- cold downstream (p2 = 0): (r - 1)^2 (r + 1) = 2 Ua^2 r, r in (1, inf)
+-- cold limit (p2 = p1 r^2): (r - 1)^2 (r + 1) (1 + 2 p1) = 2 Ua^2 r, r in (1, inf)
 local r0
 do
    local lo, hi = 1.0 + 1e-9, 10.0
-   local g = function(r) return (r - 1.0)^2*(r + 1.0) - 2.0*Ua*Ua*r end
+   local g = function(r) return (r - 1.0)^2*(r + 1.0)*(1.0 + 2.0*p1) - 2.0*Ua*Ua*r end
    for _ = 1, 200 do
       local mid = 0.5*(lo + hi)
       if g(mid) < 0.0 then lo = mid else hi = mid end
@@ -116,8 +131,10 @@ end
 
 pic_particle_groups:create_group("flow", 1.0, 1.0, Diagnostics.save_grid_values)
 local d = h/3
-local parts = loading.lattice{ group = "flow", dens = n0, d = d, v = DblVector(U, 0.0, 0.0) }
-local inj = loading.inflow_x{ group = "flow", dens = n0, d = d, vx = U, x_front = x1 + 0.5*d }
+local parts = loading.lattice{ group = "flow", dens = n0, d = d,
+   v = loading.maxwellian(vth, 4242, DblVector(U, 0.0, 0.0)) }
+local inj = loading.inflow_x{ group = "flow", dens = n0, d = d, vx = U, x_front = x1 + 0.5*d,
+   v = loading.maxwellian(vth, 777, DblVector(U, 0.0, 0.0)) }
 
 local tau   = monitor.time_step{ sp = sp, h = h, V = 3.0*U, B_max = 4.0*B0 }
 local V_s   = U/(r2 - 1.0)
@@ -135,7 +152,7 @@ pic_parameters.push_method    = ParticlePushAlg.Boris
 pic_parameters.grid_threshold = GridThreshold.Local_CFL
 pic_parameters.cfl_severity   = CFLSeverity.Stop
 pic_parameters.dens_cutoff    = 0.05*n0
-pic_parameters.resistivity    = plasma.cell_resistivity(sp, h, 0.25)
+pic_parameters.resistivity    = plasma.cell_resistivity(sp, h, 0.5)
 pic_parameters.Spitzer_Te_ref = 0.0
 pic_parameters.momentum_conserving_E = true
 plasma.set_scales(sp)
@@ -144,10 +161,10 @@ plasma.write_params("lua_params.txt", {
    {"case", "PERPENDICULAR_SHOCK"}, {"h/di", h/sp.di},
    {"grid", NX .. "x" .. NY .. "x" .. NZ}, {"tau*Wci", tau*sp.Wci},
    {"steps", steps}, {"t_end*Wci", steps*tau*sp.Wci},
-   {"U/VA (wall frame)", Ua},
+   {"U/VA (wall frame)", Ua}, {"vth_i/VA", vth/sp.VA},
    {"RH r (gamma = 2)", r2}, {"RH M_A (gamma = 2)", Ua*r2/(r2 - 1.0)}, {"RH V_s/VA (gamma = 2)", Ua/(r2 - 1.0)},
    {"RH r (gamma = 5/3)", r53}, {"RH M_A (gamma = 5/3)", Ua*r53/(r53 - 1.0)}, {"RH V_s/VA (gamma = 5/3)", Ua/(r53 - 1.0)},
-   {"r, cold downstream (p2 = 0)", r0},
+   {"r, cold limit (p2 = p1 r^2)", r0},
    {"particles", parts},
 })
 
@@ -277,7 +294,7 @@ callbacks.on_end(function()
          plasma.log(string.format(
             "shock: downstream pressures / (n0 mi VA^2): ion perp %.3f, ion par %.3f, electron %.3f; " ..
             "total (perp + e) %.3f, RH p2 %.3f\n", pp, pz, pe, pp + pe,
-            (Ua*r2/(r2 - 1.0))^2*(1.0 - 1.0/r2) + 0.5*(1.0 - r2*r2)))
+            p1 + (Ua*r2/(r2 - 1.0))^2*(1.0 - 1.0/r2) + 0.5*(1.0 - r2*r2)))
       end
       -- speed from the second half of the track; jump from the last third
       local th, xh = {}, {}
@@ -288,7 +305,7 @@ callbacks.on_end(function()
       -- energy in (inflow of kinetic energy and Poynting flux U B^2/4pi)
       -- and the y-momentum against rho1 U times the volume the shock swept
       local K, M, Py = totals()
-      local inflow = t*A_yz*(0.5*sp.rho*U^3 + U*B0*B0/(4.0*math.pi))
+      local inflow = t*A_yz*(0.5*sp.rho*U^3 + 1.5*sp.rho*vth*vth*U + U*B0*B0/(4.0*math.pi))
       local swept = A_yz*((#xs > 0) and xs[#xs] or 0.0)
       plasma.log(string.format(
          "shock: energy (K - K0 + M - M0)/inflow = %.3f (K %.3f, M %.3f; the rest is Ohmic heat, " ..

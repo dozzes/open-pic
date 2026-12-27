@@ -18,8 +18,8 @@
    The coil field comes from its vector potential (em_field.coil_potential,
    Jackson 5.37) through em_field.from_potential, so div B = 0 on the grid;
    it is checked against the exact on-axis field B_c (1 + z^2/a^2)^(-3/2).
-   The wire is a ring of solid absorptive cells (a superconducting coil: the
-   field in it is held, plasma that hits it is lost). A tenuous background
+   The coil is a ring of solid absorptive cells (superconducting: the field in
+   it is held, plasma that hits it is lost) that contains the whole current. A tenuous background
    (n0) fills the box; electrons are cold; resistivity as in CLOUD_EXPANSION;
    Local_CFL holds the density floor in the cavity and near the wire.
 
@@ -55,7 +55,8 @@ em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 -- Coil: centre on a grid node in x, y (Bz of the axis lies on z-edges
 -- through it) and half way between nodes in z.
 local a   = 8.0*h
-local r_w = 1.0*h
+local r_w = 1.0*h                             -- the field is smoothed within r_w of the loop
+local r_b = 2.0*h                             -- minor radius of the solid ring
 local ic, jc, kc = math.floor(NX/2), math.floor(NY/2), 12
 local cx, cy, cz = ic*h, jc*h, (kc + 0.5)*h
 local Ax, Ay = em_field.coil_potential{ a = a, B_c = Bc, cx = cx, cy = cy, cz = cz, r_wire = r_w }
@@ -69,14 +70,17 @@ for k = kc, NZ - 2 do
    axis_err = math.max(axis_err, math.abs(pic_grid:at(ic, jc, k).B.z - exact)/Bc)
 end
 
--- Wire: solid absorptive cells whose centre is within r_w of the loop.
+-- Coil body: solid absorptive cells whose centre is within r_b of the loop.
+-- The current of the smoothed field flows on the faces up to ~1.5 h from the
+-- loop. All of them must be solid: on a face outside the body Ohm's law takes
+-- that current for one of the plasma electrons, and the field grows there.
 local n_wire = 0
 for i = 0, NX - 1 do
 for j = 0, NY - 1 do
 for k = 0, NZ - 1 do
    local x, y, z = (i + 0.5)*h - cx, (j + 0.5)*h - cy, (k + 0.5)*h - cz
    local rho = math.sqrt(x*x + y*y)
-   if (rho - a)^2 + z*z <= r_w*r_w then
+   if (rho - a)^2 + z*z <= r_b*r_b then
       local c = pic_grid:at(i, j, k)
       c.state = CellState.cs_absorptive
       c.solid = true
@@ -95,7 +99,7 @@ local inside = loading.ball(R0, ex, ey, ez)
 local function near_wire(x, y, z)
    local X, Y, Z = x - cx, y - cy, z - cz
    local rho = math.sqrt(X*X + Y*Y)
-   return (rho - a)^2 + Z*Z <= (r_w + 0.5*h)^2
+   return (rho - a)^2 + Z*Z <= (r_b + 0.5*h)^2
 end
 
 pic_particle_groups:create_group("backgr", 1.0, 1.0, Diagnostics.save_grid_values)
@@ -150,7 +154,8 @@ plasma.write_params("lua_params.txt", {
    {"case", "MAGNETIC_NOZZLE"}, {"h/di", h/sp.di},
    {"grid", NX .. "x" .. NY .. "x" .. NZ}, {"tau*Wci", tau*sp.Wci},
    {"steps", steps}, {"t_end*Wci", steps*tau*sp.Wci},
-   {"coil radius a/di", a/sp.di}, {"wire radius/di", r_w/sp.di}, {"wire cells", n_wire},
+   {"coil radius a/di", a/sp.di}, {"field smoothing radius/di", r_w/sp.di},
+   {"coil body radius/di", r_b/sp.di}, {"coil body cells", n_wire},
    {"max |B|/B_c", B_max/Bc}, {"on-axis field: max error / B_c", axis_err},
    {"cloud R0/di", R0/sp.di}, {"n_cloud/n0", nc/n0}, {"V/VA", V/sp.VA},
    {"explosion at (z - z_c)/a", (ez - cz)/a}, {"R_B/di at the explosion field", R_B/sp.di},

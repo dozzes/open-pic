@@ -996,11 +996,11 @@ SIMS = {
     },
     "PERPENDICULAR_SHOCK": {
         "group": "07_SHOCKS", "title": "Perpendicular shock",
-        "text": "A cold flow carrying B across it runs into a reflecting wall; a fast magnetosonic shock "
+        "text": "A nearly cold flow carrying B across it runs into a reflecting wall; a fast magnetosonic shock "
                 "runs upstream from the wall. The box is quasi-1D (4 × 4 periodic cells across). The run "
                 "log compares the measured compression and shock speed with Rankine–Hugoniot for γ = 2, "
                 "5/3 and the cold limit; the Ohmic heat of the shock goes to the electrons, whose energy "
-                "is not kept, so the measured compression lies between them.",
+                "is not kept, so the measured values should come out near the cold limit.",
         "charts": MONITOR + [
             {"title": "Shock position", "ylabel": "distance from the wall [di]", "xlabel": "t·Ωci",
              "file": "shock.txt", "x": 0, "series": [(1, "shock", 1)]},
