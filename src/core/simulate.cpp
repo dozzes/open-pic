@@ -571,13 +571,25 @@ void calc_electric_field(Grid& grid, bool for_push)
     // with which E on that face is gathered back to them. The ions then feel
     // no net Lorentz force from their own convection field (in a 1D
     // perpendicular shock, sum q (E_y - v_x B_z / c) = 0 as Jx = 0 demands);
-    // the products of face averages UP_f * B_f leave a residue wherever u and
-    // B both change over a cell, and the ramp of a shock drove the downstream
-    // along y. The Hall part J x B/(e n c) keeps the face averages.
+    // the grid product UP x B leaves a residue wherever u and B both change
+    // over a cell, and the ramp of a shock drove the downstream along y.
+    // The Hall part J x B/(e n c) keeps the edge products below.
     const DensityGrid& dep = sMainDeposit;
     const bool vb_on = Config::parameters().momentum_conserving_E
         && dep.size_x() == grid.size_x() && dep.size_y() == grid.size_y() && dep.size_z() == grid.size_z();
     constexpr double W_min = 1.0e-6;   // as in set_grid_UP
+
+    // U x B on the faces does no work on the fluid: sum n_f U_f.(U x B)_f = 0
+    // over the grid. The product is taken on the edges, where B lives, and then
+    // averaged to the face; the velocity on an edge is the mean of its two
+    // faces weighted with their densities (edge_u; n = twice the face density).
+    // Each edge then adds the same n Ua Ub B to two components with opposite
+    // signs. The product of separate face averages of U and B does work of the
+    // order h^2, which heated the plasma steadily (DECAYING_TURBULENCE).
+    const auto edge_u = [](double u1, double n1, double u2, double n2)
+    {
+        return (u1 * n1 + u2 * n2) / (n1 + n2);   // n1 + n2 > 0 next to a face with n > 0
+    };
 
     parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
         [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
@@ -589,6 +601,37 @@ void calc_electric_field(Grid& grid, bool for_push)
         const Cell* const yp = &grid(kx, ky + 1, 0);
         const Cell* const xmyp = &grid(kx - 1, ky + 1, 0);
         const Cell* const xpym = &grid(kx + 1, ky - 1, 0);
+        const Cell* const xmym = &grid(kx - 1, ky - 1, 0);
+
+        // (U x B) on the low faces of cell kz, U = UE or UP
+        const auto cross_x = [&](index_t k, auto U)
+        {
+            const Cell &a = c[k], &b = xm[k];
+            const double Uz0 = edge_u((a.*U).z, a.NP + c[k - 1].NP, (b.*U).z, b.NP + xm[k - 1].NP);
+            const double Uz1 = edge_u((c[k + 1].*U).z, c[k + 1].NP + a.NP, (xm[k + 1].*U).z, xm[k + 1].NP + b.NP);
+            const double Uy0 = edge_u((a.*U).y, a.NP + ym[k].NP, (b.*U).y, b.NP + xmym[k].NP);
+            const double Uy1 = edge_u((yp[k].*U).y, yp[k].NP + a.NP, (xmyp[k].*U).y, xmyp[k].NP + b.NP);
+            return 0.5 * ((Uy0 * a.B.z + Uy1 * yp[k].B.z) - (Uz0 * a.B.y + Uz1 * c[k + 1].B.y));
+        };
+        const auto cross_y = [&](index_t k, auto U)
+        {
+            const Cell &a = c[k], &b = ym[k];
+            const double Ux0 = edge_u((a.*U).x, a.NP + xm[k].NP, (b.*U).x, b.NP + xmym[k].NP);
+            const double Ux1 = edge_u((xp[k].*U).x, xp[k].NP + a.NP, (xpym[k].*U).x, xpym[k].NP + b.NP);
+            const double Uz0 = edge_u((a.*U).z, a.NP + c[k - 1].NP, (b.*U).z, b.NP + ym[k - 1].NP);
+            const double Uz1 = edge_u((c[k + 1].*U).z, c[k + 1].NP + a.NP, (ym[k + 1].*U).z, ym[k + 1].NP + b.NP);
+            return 0.5 * ((Uz0 * a.B.x + Uz1 * c[k + 1].B.x) - (Ux0 * a.B.z + Ux1 * xp[k].B.z));
+        };
+        const auto cross_z = [&](index_t k, auto U)
+        {
+            const Cell &a = c[k], &b = c[k - 1];
+            const double Uy0 = edge_u((a.*U).y, a.NP + ym[k].NP, (b.*U).y, b.NP + ym[k - 1].NP);
+            const double Uy1 = edge_u((yp[k].*U).y, yp[k].NP + a.NP, (yp[k - 1].*U).y, yp[k - 1].NP + b.NP);
+            const double Ux0 = edge_u((a.*U).x, a.NP + xm[k].NP, (b.*U).x, b.NP + xm[k - 1].NP);
+            const double Ux1 = edge_u((xp[k].*U).x, xp[k].NP + a.NP, (xp[k - 1].*U).x, xp[k - 1].NP + b.NP);
+            return 0.5 * ((Ux0 * a.B.y + Ux1 * xp[k].B.y) - (Uy0 * a.B.x + Uy1 * yp[k].B.x));
+        };
+
         DblVector* const etaJ_row = &sResistiveE(kx, ky, 0);
         bool row_eta = false;
         for (index_t kz = z_begin; kz < z_end; ++kz)
@@ -601,14 +644,6 @@ void calc_electric_field(Grid& grid, bool for_push)
                 const double ne_x      = 0.5 * (cell.NP + xm[kz].NP);
                 const double pe_x      = pressure_term(cell, xm[kz], ne_x);
 
-                const double By_f = 0.5 * (cell.B.y + c[kz + 1].B.y);
-                const double Bz_f = 0.5 * (cell.B.z + yp[kz].B.z);
-
-                const double UEy_f = 0.25 * (cell.UE.y + yp[kz].UE.y
-                                   + xm[kz].UE.y + xmyp[kz].UE.y);
-                const double UEz_f = 0.25 * (cell.UE.z + c[kz + 1].UE.z
-                                   + xm[kz].UE.z + xm[kz + 1].UE.z);
-
                 const double curl_Bx = ((yp[kz].B.z - cell.B.z)
                                       - (c[kz + 1].B.y - cell.B.y)) * inv_h;
                 const double eta_f   = 0.5 * (cell.eta + xm[kz].eta);
@@ -616,33 +651,19 @@ void calc_electric_field(Grid& grid, bool for_push)
                 if (ne_x > dens_cutoff)
                     etaJ.x = eta_f * c_4pi * curl_Bx + hyper(kx, ky, kz, &DblVector::x);
                 cell.E.x = (ne_x > dens_cutoff)
-                    ? (UEz_f * By_f - UEy_f * Bz_f) * inv_c
+                    ? -cross_x(kz, &Cell::UE) * inv_c
                       - pe_x
                       + etaJ.x
                     : 0.0;
                 if (vb_on && ne_x > dens_cutoff && dep(kx, ky, kz).UP_NP.x > W_min)
-                {
-                    const double UPy_f = 0.25 * (cell.UP.y + yp[kz].UP.y
-                                       + xm[kz].UP.y + xmyp[kz].UP.y);
-                    const double UPz_f = 0.25 * (cell.UP.z + c[kz + 1].UP.z
-                                       + xm[kz].UP.z + xm[kz + 1].UP.z);
-                    cell.E.x += ((UPy_f * Bz_f - UPz_f * By_f)
+                    cell.E.x += (cross_x(kz, &Cell::UP)
                                  - dep(kx, ky, kz).VB.x / dep(kx, ky, kz).UP_NP.x) * inv_c;
-                }
             }
 
             // --- FACE Y: Ey at (i+1/2, j, k+1/2) ---
             {
                 const double ne_y      = 0.5 * (cell.NP + ym[kz].NP);
                 const double pe_y      = pressure_term(cell, ym[kz], ne_y);
-
-                const double Bz_f = 0.5 * (cell.B.z + xp[kz].B.z);
-                const double Bx_f = 0.5 * (cell.B.x + c[kz + 1].B.x);
-
-                const double UEx_f = 0.25 * (cell.UE.x + xp[kz].UE.x
-                                   + ym[kz].UE.x + xpym[kz].UE.x);
-                const double UEz_f = 0.25 * (cell.UE.z + c[kz + 1].UE.z
-                                   + ym[kz].UE.z + ym[kz + 1].UE.z);
 
                 const double curl_By = ((c[kz + 1].B.x - cell.B.x)
                                       - (xp[kz].B.z - cell.B.z)) * inv_h;
@@ -651,33 +672,19 @@ void calc_electric_field(Grid& grid, bool for_push)
                 if (ne_y > dens_cutoff)
                     etaJ.y = eta_f * c_4pi * curl_By + hyper(kx, ky, kz, &DblVector::y);
                 cell.E.y = (ne_y > dens_cutoff)
-                    ? (UEx_f * Bz_f - UEz_f * Bx_f) * inv_c
+                    ? -cross_y(kz, &Cell::UE) * inv_c
                       - pe_y
                       + etaJ.y
                     : 0.0;
                 if (vb_on && ne_y > dens_cutoff && dep(kx, ky, kz).UP_NP.y > W_min)
-                {
-                    const double UPx_f = 0.25 * (cell.UP.x + xp[kz].UP.x
-                                       + ym[kz].UP.x + xpym[kz].UP.x);
-                    const double UPz_f = 0.25 * (cell.UP.z + c[kz + 1].UP.z
-                                       + ym[kz].UP.z + ym[kz + 1].UP.z);
-                    cell.E.y += ((UPz_f * Bx_f - UPx_f * Bz_f)
+                    cell.E.y += (cross_y(kz, &Cell::UP)
                                  - dep(kx, ky, kz).VB.y / dep(kx, ky, kz).UP_NP.y) * inv_c;
-                }
             }
 
             // --- FACE Z: Ez at (i+1/2, j+1/2, k) ---
             {
                 const double ne_z      = 0.5 * (cell.NP + c[kz - 1].NP);
                 const double pe_z      = pressure_term(cell, c[kz - 1], ne_z);
-
-                const double Bx_f = 0.5 * (cell.B.x + yp[kz].B.x);
-                const double By_f = 0.5 * (cell.B.y + xp[kz].B.y);
-
-                const double UEx_f = 0.25 * (cell.UE.x + xp[kz].UE.x
-                                   + c[kz - 1].UE.x + xp[kz - 1].UE.x);
-                const double UEy_f = 0.25 * (cell.UE.y + yp[kz].UE.y
-                                   + c[kz - 1].UE.y + yp[kz - 1].UE.y);
 
                 const double curl_Bz = ((xp[kz].B.y - cell.B.y)
                                       - (yp[kz].B.x - cell.B.x)) * inv_h;
@@ -686,19 +693,13 @@ void calc_electric_field(Grid& grid, bool for_push)
                 if (ne_z > dens_cutoff)
                     etaJ.z = eta_f * c_4pi * curl_Bz + hyper(kx, ky, kz, &DblVector::z);
                 cell.E.z = (ne_z > dens_cutoff)
-                    ? (UEy_f * Bx_f - UEx_f * By_f) * inv_c
+                    ? -cross_z(kz, &Cell::UE) * inv_c
                       - pe_z
                       + etaJ.z
                     : 0.0;
                 if (vb_on && ne_z > dens_cutoff && dep(kx, ky, kz).UP_NP.z > W_min)
-                {
-                    const double UPx_f = 0.25 * (cell.UP.x + xp[kz].UP.x
-                                       + c[kz - 1].UP.x + xp[kz - 1].UP.x);
-                    const double UPy_f = 0.25 * (cell.UP.y + yp[kz].UP.y
-                                       + c[kz - 1].UP.y + yp[kz - 1].UP.y);
-                    cell.E.z += ((UPx_f * By_f - UPy_f * Bx_f)
+                    cell.E.z += (cross_z(kz, &Cell::UP)
                                  - dep(kx, ky, kz).VB.z / dep(kx, ky, kz).UP_NP.z) * inv_c;
-                }
             }
 
             // A face of a solid cell (a body, see Cell::solid) is a conductor

@@ -32,9 +32,11 @@
                        (with the density step the operator is no longer
                        normal, and the rms wanders by some 1.6 % in the
                        first steps before it decays);
-      2. Min_Density:  the slab keeps n_v and the noise grows 1e5 times
-                       (within the 20 steps), the largest dB sitting in the
-                       slab; the rate per step is reported with the RK4 rate
+      2. Min_Density:  the slab keeps n_v and the noise grows 1e3 times
+                       (within the 20 steps; the run stops there: some 50
+                       times per step on average, and a step later dB is
+                       of the order of B0 and the fields overflow), the
+                       largest dB sitting in the slab; the rate per step is reported with the RK4 rate
                        of the fastest mode of a uniform plasma of n_v, n_sub
                        ln|R(i y)|^2, an upper bound for the modes the slab
                        confines.
@@ -169,7 +171,7 @@ callbacks.on_end(function()
    ph.jbig, ph.s_min, ph.s_max, ph.o_min, ph.o_max = jbig, s_min, s_max, o_min, o_max
    table.insert(ph.t, step_in); table.insert(ph.l, math.log(r))
    trace.add(idx, step_in, r, big/B0, jbig, s_min, s_max, o_min, o_max)
-   if step_in >= P or r > 1.0e5 then
+   if step_in >= P or r > 1.0e3 then
       ph.steps = step_in
       idx, step_in = idx + 1, 0
       if idx <= #phases then
@@ -207,7 +209,7 @@ callbacks.on_end(verify.at_last_step(function()
       "(uniform n_v bound %.3f), largest dB in y cell %d",
       md.s_min, md.s_max, math.exp(md.l[#md.l]), md.steps, g, rate_bound, md.jbig))
    verify.check_close("Min_Density: slab keeps n_v", md.s_min, nv, 1e-6)
-   verify.check_true("Min_Density: the noise grows 1e5 times within 20 steps", md.l[#md.l] > math.log(1.0e5))
+   verify.check_true("Min_Density: the noise grows 1e3 times within 20 steps", md.l[#md.l] > math.log(1.0e3))
    verify.check_true("Min_Density: largest dB in the slab", in_slab_cell(md.jbig))
    verify.check_true("Min_Density: rate below the uniform-n_v RK4 bound", g > 0.0 and g <= rate_bound*1.001)
 

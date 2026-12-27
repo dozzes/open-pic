@@ -61,7 +61,8 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | MIRROR_INSTABILITY | growth rates of mirror modes at 63° to B0 (beta_par = 5, T_perp/T_par = 1.7; the parallel EMIC mode cannot grow in the box) vs hybrid kinetic linear theory (`tools/mirror_theory.py`; quiet start on a uniform v_par grid, which resolves the transit resonance v_par = 0), non-propagating, dB_par anticorrelated with n, anisotropy falls |
 | GEM_RECONNECTION | GEM challenge (Harris sheet, Birn et al. 2001): peak dpsi/dt, rate with upstream B and V_A, saturated flux and Hall quadrupole vs published Vlasov, PIC and hybrid runs; localized eta at the X line (massless electrons give no other non-ideal E), calibrated to the kinetic onset time, hyper-resistivity against the 2h mode along B |
 | FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection with the guide field B0 vs an earlier run (regression only) |
-| SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot; speed, overshoot, ramp and reflected ions vs an independent 1D hybrid code (`tools/hybrid_shock_1d.py`) |
+| SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot, overshoot, reflected ions |
+| SHOCK_1D_REFERENCE | the same shock made one-dimensional: speed, downstream field, overshoot, ramp and reflected ions vs an independent 1D hybrid code (`tools/hybrid_shock_1d.py`) |
 | SHOCK_QUASI_PARALLEL | theta_Bn = 30°, M_A ~ 4.2: jumps, upstream waves driven by the backstreaming ions |
 | SHOCK_WHISTLER_PRECURSOR | theta_Bn = 45°, M_A ~ 1.9: phase-standing whistler precursor, its wavelength vs the dispersion relation |
 | KELVIN_HELMHOLTZ_HALL | linear KH growth vs the compressible linear theory (Wronskian shooting), both signs of B0 . (curl U): the Hall asymmetry |

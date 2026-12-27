@@ -42,20 +42,29 @@
    work: the ions stream along the oblique B0 across the tubes and mix the
    sets, which is noise again.
 
-   Setup: 128 x 4 x 4 cells of h = 0.98 d_i, periodic, 1000 protons per
+   Setup: 192 x 4 x 4 cells of h = 0.65 d_i, periodic, 1000 protons per
    cell, tau = 0.05/Wci, 2 field substeps, t_end = 50/Wci.
    Seed: the four modes, dB along y (in the plane of k and B0, normal to
-   k), |dB| = 3e-3 B0 each (dB_par = 2.7e-3 B0).
+   k), |dB| = 3e-4 B0 each (dB_par = 2.7e-4 B0).
 
    Measured: the Fourier projection of dB_par = dB . b0 = sin(theta) dB_y
    on each seeded mode. The growth rate is the least-squares slope of
    ln|dB_par| over t = 10 .. 50 / Wci (after the start-up transient of the
-   seed, which is not the eigenmode; mode 7 grows from 2.9e-3 to 1.9e-2 B0).
-   Result: gamma = -4.2, -1.1, -2.8, -9.7 % of the theory for m = 3, 5, 7,
-   9; with h and tau 1.5 times smaller -4.3, -1.4, -2.7, -8.1 %, so the
-   rest is not the grid.
+   seed, which is not the eigenmode).
+   Result: the error of gamma against the theory, by seed and grid step,
+      seed / B0   h / d_i   m = 3    m = 5    m = 7    m = 9
+      3e-3        0.98      -4.2 %   -1.1 %   -2.8 %   -9.7 %
+      3e-3        0.65      -4.4     -1.4     -2.9     -8.2
+      3e-4        0.98      -4.4     -0.1     -0.7     -5.2
+      3e-4        0.65      -4.5     +0.3     +0.4     +0.6   (this case)
+      3e-4        0.49      -4.2     +0.4     +0.5     +1.0   (tau / 2)
+   Two causes, and both have to go: a seed of 3e-3 is not small enough for
+   the linear theory, and the grid slows the short waves (m = 9 has 14 cells
+   per wavelength at h = 0.98 d_i, 21 here). The rest at m = 3 is the finite
+   velocity set: the linear response of the same 1000 velocities over the
+   same window gives -4.1 %.
 
-   Checks: gamma(3), gamma(5), gamma(7), gamma(9) within 8, 5, 6, 13 % of the
+   Checks: gamma(3), gamma(5), gamma(7), gamma(9) within 6, 2, 2, 3 % of the
    theory; the mode is non-propagating (the phase drift |w_r| < 0.2 gamma);
    dB_par and the density of mode 7 are anticorrelated; T_perp/T_par falls
    during the run; no lost particles.
@@ -77,7 +86,7 @@ local sp = plasma.species{ dens = n0, B = B0 }
 local di, VA = sp.di, sp.VA
 
 local beta_par, Aniso = 5.0, 1.7
-local cells = 128
+local cells = 192
 local L     = 40*math.pi                          -- in d_i
 local hd    = L/cells
 local h     = hd*di
@@ -92,13 +101,13 @@ local cth, sth = 1/math.sqrt(5), 2/math.sqrt(5)   -- tan theta = 2
 
 -- python tools/mirror_theory.py --case: mirror_root(k sin theta, k cos theta, 5, 1.7)
 local modes = {
-   { m = 3, gamma = 0.029081, tol = 0.08 },
-   { m = 5, gamma = 0.043648, tol = 0.05 },
-   { m = 7, gamma = 0.049599, tol = 0.06 },
-   { m = 9, gamma = 0.040065, tol = 0.13 },
+   { m = 3, gamma = 0.029081, tol = 0.06 },
+   { m = 5, gamma = 0.043648, tol = 0.02 },
+   { m = 7, gamma = 0.049599, tol = 0.02 },
+   { m = 9, gamma = 0.040065, tol = 0.03 },
 }
 local main = 3                                    -- the fastest, m = 7
-local seed = 3.0e-3
+local seed = 3.0e-4
 
 -- B0 plus the seeds dB_y = seed cos(k x + phase); By sits at x = i h
 for _, md in ipairs(modes) do

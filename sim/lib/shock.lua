@@ -85,6 +85,12 @@ NOTES
                    behind the shock (default 1): with an oblique field the Hall term
                    turns B out of the coplanarity plane at the piston wall, and the
                    rotation spreads from it at the intermediate speed Bx/sqrt(n2)
+   o.one_d         true: a strictly one-dimensional shock, for the comparison with a 1D
+                   code. n and U are replaced by their y-z averages after every deposit,
+                   B and the E that pushes the ions (the deposit of
+                   momentum_conserving_E) at every step. Without it the 4 x 4 row
+                   carries waves along B that a 1D code has not: the ripple of B
+                   behind the shock is ~0.4 B0 and the ions gain a parallel temperature
    o.tol           relative tolerances { mass, momentum, tangential, efield }
    o.setup(sp)     optional: called after the parameters are set (overrides)
    o.expect        { overshoot = min, reflected = min, foot = rel. tol, ramp = max di,
@@ -161,6 +167,31 @@ function P.precursor_k(u1, theta_deg)
    local c = math.cos(math.rad(theta_deg))
    local k2 = (u1*u1 - c*c)*(u1*u1 - 1.0)/(u1*u1*c*c)
    return (k2 > 0.0) and math.sqrt(k2) or nil
+end
+
+-- Replaces a vector field (or NP) by its average over the ny x nz inner cells
+-- of every y-z layer, ghost cells included.
+local function average_yz(grid, field)
+   local ny, nz = grid:size_y(), grid:size_z()
+   local cnt = (ny - 2)*(nz - 2)
+   for i = 0, grid:size_x() - 1 do
+      local x, y, z = 0.0, 0.0, 0.0
+      for j = 1, ny - 2 do
+         for k = 1, nz - 2 do
+            local v = grid:at(i, j, k)[field]
+            if field == "NP" then x = x + v
+            else x, y, z = x + v.x, y + v.y, z + v.z end
+         end
+      end
+      x, y, z = x/cnt, y/cnt, z/cnt
+      for j = 0, ny - 1 do
+         for k = 0, nz - 1 do
+            local c = grid:at(i, j, k)
+            if field == "NP" then c.NP = x
+            else local v = c[field]; v.x, v.y, v.z = x, y, z end
+         end
+      end
+   end
 end
 
 local function mean(t)
@@ -245,7 +276,23 @@ function P.run(o)
       {"MHD RH B2t/B1t", bt2_rh/sth}, {"particles", parts},
    })
 
-   callbacks.install()
+   if o.one_d then
+      assert(pic_parameters.time_centered_push, "shock: one_d needs time_centered_push")
+      local bc = callbacks.nonperturbed
+      local push = false      -- the first E of a step pushes the ions, the others advance B
+      callbacks.install{
+         NP = function(grid) bc.NP(grid); average_yz(grid, "NP") end,
+         UP = function(grid) bc.UP(grid); average_yz(grid, "UP") end,
+         EF = function(grid)
+            bc.EF(grid)
+            if push then average_yz(grid, "E") end
+            push = false
+         end,
+      }
+      callbacks.on_begin(function() average_yz(pic_grid, "B"); push = true end)
+   else
+      callbacks.install()
+   end
    callbacks.on_end(function() inj:step() end)
    monitor.install{ sp = sp, every = math.max(1, math.floor(steps/50)) }
 

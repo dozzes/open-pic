@@ -380,9 +380,30 @@ CASES = {
         "title": "Supercritical quasi-perpendicular shock",
         "text": "A flow driven into a reflecting wall forms a shock with θBn = 85° above the first critical "
                 "Mach number. A part of the incoming ions is reflected at the ramp. Checked: the Rankine–Hugoniot "
-                "relations from the measured fluxes, and the shock speed, the overshoot, the ramp width and the "
-                "reflected ions against an independent 1D hybrid code (tools/hybrid_shock_1d.py). In both codes "
-                "the ions leave the ramp mostly along y, not specularly, and there is no extended foot.",
+                "relations from the measured fluxes, the overshoot, the reflected ions and a thin ramp.",
+        "charts": [
+            {
+                "title": "Shock profile",
+                "ylabel": "n / n0, |B| / B0", "xlabel": "x / di",
+                "series": [
+                    {"file": "shock_profile", "x": "x_di", "y": "n", "name": "n", "slot": 1},
+                    {"file": "shock_profile", "x": "x_di", "y": "B", "name": "|B|", "slot": 2},
+                    {"file": "shock_profile", "x": "x_di", "y": "n_reflected", "name": "reflected ions", "slot": 3},
+                ],
+            },
+            {
+                "title": "Shock position",
+                "ylabel": "distance from the wall / di", "xlabel": "t·Ωci",
+                "series": [{"file": "shock_track", "x": "t_Wci", "y": "distance_di", "name": "shock", "slot": 1}],
+            },
+        ],
+    },
+    "SHOCK_1D_REFERENCE": {
+        "title": "The same shock against an independent 1D code",
+        "text": "The shock with θBn = 85° made strictly one-dimensional and compared with an independent 1D "
+                "hybrid code (tools/hybrid_shock_1d.py) on the same grid: the shock speed, the downstream field, "
+                "the overshoot, the ramp width and the reflected ions. In both codes the ions leave the ramp "
+                "mostly along y, not specularly, and there is no extended foot.",
         "charts": [
             {
                 "title": "Shock profile",
@@ -806,7 +827,8 @@ ORDER = ["UNIFORM_EQUILIBRIUM", "FIELD_LOOP_DIVB", "GYRATION_EXB", "FLOW_ACROSS_
          "EMIC_INSTABILITY", "FIREHOSE_INSTABILITY", "MIRROR_INSTABILITY", "ION_BEAM_INSTABILITY",
          "ION_BEAM_NONRESONANT",
          "GEM_RECONNECTION", "FORCE_FREE_RECONNECTION",
-         "SHOCK_QUASI_PERPENDICULAR", "SHOCK_QUASI_PARALLEL", "SHOCK_WHISTLER_PRECURSOR",
+         "SHOCK_QUASI_PERPENDICULAR", "SHOCK_1D_REFERENCE", "SHOCK_QUASI_PARALLEL",
+         "SHOCK_WHISTLER_PRECURSOR",
          "DIAMAGNETIC_CAVITY_3D", "ORSZAG_TANG", "DECAYING_TURBULENCE", "KELVIN_HELMHOLTZ_HALL",
          "KELVIN_HELMHOLTZ_PAIRING", "WHISTLER_SUBSTEPS", "LOW_DENSITY_REGION"]
 

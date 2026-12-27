@@ -52,7 +52,8 @@
    What the model predicts. alpha_X stands in for the electron physics and
    sets the onset, so the onset is not a prediction: alpha_X = 0.07 is
    chosen to reproduce the kinetic one. The rate and the saturated flux
-   barely depend on it:
+   barely depend on it (scan made before the U x B averaging on edges in
+   the engine, which moved psi = 1 from 16.4 to 15.4 at alpha_X = 0.07):
       alpha_X                   0      0.05   0.07   0.1    0.3
       t*Wci at psi = 1          36.3   18.1   16.4   14.1   9.1
       peak dpsi/dt (B0 VA)      0.258  0.216  0.214  0.263  0.240
@@ -69,11 +70,11 @@
    D lap^2 B with D = alpha_h VA h^3) damps the 1D Nyquist mode at
    16 alpha_h VA/h ~ 5 Wci and a k di = 1 mode at ~0.003 Wci.
 
-   Measured: psi = 1 B0 di at t = 16.4/Wci, peak dpsi/dt = 0.214 B0 VA at
-   t = 20/Wci, upstream B = 0.68 B0 and n = 0.15 n0, normalised rate 0.18;
-   psi(40) = 3.09 B0 di; quadrupole 0.056 B0, right sign in 80 % of the
-   cells. The result depends little on alpha_h: at alpha_X = 0.3,
-   alpha_h = 0.05 and 0.2 gave peak rates 0.24 and 0.21 B0 VA and
+   Measured: psi = 1 B0 di at t = 15.4/Wci, peak dpsi/dt = 0.252 B0 VA at
+   t = 18/Wci, upstream B = 0.73 B0 and n = 0.17 n0, normalised rate 0.19;
+   psi(40) = 3.11 B0 di; quadrupole 0.070 B0, right sign in 81 % of the
+   cells. The result depends little on alpha_h: at alpha_X = 0.3 (same
+   earlier scan), alpha_h = 0.05 and 0.2 gave peak rates 0.24 and 0.21 B0 VA and
    psi(t_end) = 3.17 and 3.03.
 
    Parameters: h = 0.32 di, 82 x 42 x 6 nodes, 27 + 27 particles per cell

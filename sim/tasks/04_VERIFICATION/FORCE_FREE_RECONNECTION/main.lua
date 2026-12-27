@@ -43,14 +43,14 @@
        that the result has not changed, not that it is right;
      - no NaN, no lost particles.
 
-   Measured (h = 0.32 di): balance 0.033 (|B|) and 0.043 (n); psi = 1 at
-   t = 14.5/Wci; dpsi/dt stays at 0.05 .. 0.08 B0 VA from t = 4 to 40/Wci
-   (peak 0.082 at t = 16) with B_up = 0.74 B0, n_up = 0.80 n0, i.e. a
-   normalised rate of 0.136; psi(40) = 2.52 B0 di; the quadrupole measure is
-   0.024 B0 with the GEM sign in 51 % of the cells (no quadrupole, as
+   Measured (h = 0.32 di): balance 0.034 (|B|) and 0.044 (n); psi = 1 at
+   t = 14.3/Wci; dpsi/dt stays at 0.05 .. 0.08 B0 VA from t = 4 to 40/Wci
+   (peak 0.084 at t = 16) with B_up = 0.74 B0, n_up = 0.80 n0, i.e. a
+   normalised rate of 0.138; psi(40) = 2.51 B0 di; the quadrupole measure is
+   0.023 B0 with the GEM sign in 51 % of the cells (no quadrupole, as
    expected with a guide field). With lambda = 0.5 di the rate is 0.09 ..
    0.10 B0 VA. GEM_RECONNECTION, with a smaller X-line resistivity, gives
-   0.21 B0 VA and a normalised rate of 0.18. The guide field lowers the
+   0.25 B0 VA and a normalised rate of 0.19. The guide field lowers the
    rate, as in PIC (Pritchett & Coroniti 2004), but the two cases differ in
    the density profile, the sheet thickness and alpha_X, so the size of the
    drop is not a test. The dissipation at the X line is the localized eta (see

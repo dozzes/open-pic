@@ -36,11 +36,13 @@
      - the cascade: the high-k share of the magnetic power follows the
        reference within 0.02 at every 8/Wci (it rises from 0 to ~0.3);
      - the decay: (K + W)/E0 at t_end within 0.025 of the reference;
-     - E_tot is conserved within 3.8 % of E0. It grows steadily: a numerical
-       heating of the ions, mostly by the particle noise. Its growth from
-       t = 4 to 12/Wci is 0.0047, 0.0025 and 0.0015 E0 with 27, 64 and 216
-       particles per cell, about 0.0010 + 0.099/N; tau / 2 does not change
-       it. The part that does not fall with N is not explained;
+     - E_tot is conserved within 1.5 % of E0. It grows steadily by the
+       particle noise: the electron pressure work does not match the change
+       of the electron free energy exactly. The growth from t = 4 to 12/Wci
+       is 0.0036 and 0.0014 E0 with 27 and 64 particles per cell. The Ue x B
+       term of Ohm's law does no work, as its products are taken on the cell
+       edges (calc_electric_field); the product of separate face averages of
+       Ue and B added 0.0011 E0 to that growth for any number of particles;
      - no NaN, no lost particles.
    Info: the shell spectrum of the magnetic power at t_end (series file)
    against the reference.
@@ -55,11 +57,11 @@
    of the magnetic power at t_end, reference), grid planes z = NZ/2 every
    1/8 of the run, verification_result.txt.
 
-   Measured (150 s on 13 threads): max |K/E0 - ref| = 0.021,
-   max |W/E0 - ref| = 0.013, max |share - ref| = 0.010; at t_end
-   (K + W)/E0 = 0.760 (ref 0.770), high-k share 0.322 (ref 0.314);
-   E_tot drift 0.033 E0 (0.043 with 64 particles per cell); spectrum share
-   in k/k0 = 4..7: 0.250 (ref 0.254), 8..15: 0.053 (ref 0.049).
+   Measured (150 s on 13 threads): max |K/E0 - ref| = 0.016,
+   max |W/E0 - ref| = 0.004, max |share - ref| = 0.007; at t_end
+   (K + W)/E0 = 0.755 (ref 0.770), high-k share 0.314 (ref 0.314);
+   E_tot drift 0.010 E0; spectrum share in k/k0 = 4..7: 0.253 (ref 0.254),
+   8..15: 0.048 (ref 0.049).
 ]]
 
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
@@ -430,7 +432,7 @@ callbacks.on_end(verify.at_last_step(function()
    verify.check("decay: |(K + W)/E0 - reference| at t_end", math.abs(l.KW - l.KWref), 0.025)
    local dE = 0.0
    for i = 1, #rec.Et do dE = math.max(dE, math.abs(rec.Et[i] - Etot0/E0)) end
-   verify.check("energy budget: max |E_tot + Joule - E_tot(0)| / E0", dE, 0.038)
+   verify.check("energy budget: max |E_tot + Joule - E_tot(0)| / E0", dE, 0.015)
    local s4, s8 = 0.0, 0.0
    for q = 4, 7 do s4 = s4 + spec[q] end
    for q = 8, 15 do s8 = s8 + spec[q] end

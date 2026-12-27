@@ -249,7 +249,8 @@ Each one checks its own result against theory or a reference solution:
 | `MIRROR_INSTABILITY` | the mirror instability |
 | `KELVIN_HELMHOLTZ_HALL` | Kelvin-Helmholtz growth and its Hall asymmetry |
 | `KELVIN_HELMHOLTZ_PAIRING` | merging of two Kelvin-Helmholtz vortices |
-| `SHOCK_QUASI_PERPENDICULAR` | a quasi-perpendicular shock with reflected ions, also against an independent 1D code |
+| `SHOCK_QUASI_PERPENDICULAR` | a quasi-perpendicular shock with reflected ions |
+| `SHOCK_1D_REFERENCE` | the same shock in one dimension against an independent 1D code |
 | `SHOCK_QUASI_PARALLEL` | a quasi-parallel shock and its upstream waves |
 | `SHOCK_WHISTLER_PRECURSOR` | the whistler wave standing ahead of an oblique shock |
 | `GEM_RECONNECTION` | the GEM magnetic reconnection challenge |

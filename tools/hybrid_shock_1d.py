@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
 """Independent 1D hybrid code for a piston-driven shock.
 
-Reference values for sim/tasks/04_VERIFICATION/SHOCK_QUASI_PERPENDICULAR.
+Reference values for sim/tasks/04_VERIFICATION/SHOCK_1D_REFERENCE.
 Only the model is shared with the engine (kinetic ions, massless isothermal
 electrons, uniform resistivity whose friction does not act on the ions); the
 code, the grid layout and the time stepping are different: cell-centred
 moments and E, B at the cell edges, moments at half steps, velocities
 extrapolated to the step, random Maxwellian ions.
+
+The electron force on the ions is u x B of Ohm's law with the ion part taken
+from the deposit of v x B, the B every ion feels: the magnetic force on the
+ions then cancels against it cell by cell and the total momentum is kept.
+With u x B of the averaged u and B instead, a ramp of one cell loses y
+momentum (0.28 of the normal flux) and V_s depends on the grid.
 
 Units: lengths di, velocities VA, times 1/Wci, n0 = B0 = 1. The flow enters
 at x = 0 with speed U and is reflected by the wall at x = L; B0 is at the
@@ -15,10 +21,11 @@ angle theta to x in the x-z plane.
 The diagnostics are the ones of sim/lib/shock.lua: the shock is the first
 cell where the density averaged over `detect` di exceeds (1 + r_RH)/2; V_s is
 the slope of its position over the second half of the run; the other values
-are means over the samples of the second half.
+are means over the samples of the second half. The y momentum flux of the
+downstream window in the shock frame must vanish.
 
   python tools/hybrid_shock_1d.py                    the case, 4 seeds
-  python tools/hybrid_shock_1d.py --h 0.25 --seeds 2 a finer grid
+  python tools/hybrid_shock_1d.py --h 0.5 --ppc 432  a coarser grid
 Needs numpy.
 """
 import argparse
@@ -57,21 +64,36 @@ def simulate(seed, a):
             q[:2] = inflow
         return m
 
+    def deposited_vxB(x, v, by, bz, n):
+        """Mean v x B of the ions of each cell; by, bz at the ions."""
+        g = x/h + 0.5
+        i = np.minimum(g.astype(int), N)
+        f = g - i
+        out = []
+        for q, sign in ((v[1]*bz - v[2]*by, 1), (v[2]*bn - v[0]*bz, -1), (v[0]*by - v[1]*bn, -1)):
+            s = np.bincount(i, (1 - f)*w*q, N + 2) + np.bincount(i + 1, f*w*q, N + 2)
+            s[N] += sign*s[N + 1]
+            out.append(s[1:N + 1]/n)
+        return out
+
     def E_transverse(By, Bz, m):
         n, ux, uy, uz = m
         by, bz = 0.5*(By[1:] + By[:-1]), 0.5*(Bz[1:] + Bz[:-1])
         Jy, Jz = -np.diff(Bz)/h, np.diff(By)/h
         return -(uz*bn - ux*bz) + Jz*bn/n, -(ux*by - uy*bn) - Jy*bn/n, by, bz, Jy, Jz
 
-    def E_push(By, Bz, m):
-        """E without eta J: the friction does not act on the ions."""
-        n, _, uy, uz = m
+    def E_push(By, Bz, m, vxB):
+        """E without eta J (the friction does not act on the ions), u x B from the deposit."""
+        n, ux, uy, uz = m
         Ey, Ez, by, bz, Jy, Jz = E_transverse(By, Bz, m)
         ln = np.log(n)
         grad = np.zeros(N)
         grad[1:-1] = (ln[2:] - ln[:-2])/(2*h)
         grad[-1] = (ln[-1] - ln[-2])/(2*h)
-        return -(uy*bz - uz*by) + (Jy*bz - Jz*by)/n - Te*grad, Ey, Ez
+        E = [-(uy*bz - uz*by) + (Jy*bz - Jz*by)/n - Te*grad, Ey, Ez]
+        for e, u, d in zip(E, (uy*bz - uz*by, uz*bn - ux*bz, ux*by - uy*bn), vxB):
+            e[2:] += (u - d)[2:]                         # not in the inflow cells
+        return E
 
     def dBdt(By, Bz, m):
         Ey, Ez, _, _, Jy, Jz = E_transverse(By, Bz, m)
@@ -107,16 +129,16 @@ def simulate(seed, a):
     detect, thr = max(2, int(2.0/h + 0.5)), 0.5*(1 + a.r_rh)
     near, n3, n6 = int(1.0/h), int(3.0/h), int(6.0/h)
     every = max(1, steps//80)
-    track, D = [], []
+    track, D, Fxy = [], [], []
     m = moments(x, v)
     old = m
     for step in range(1, steps + 1):
         now = [moments(x, v)[0]] + [1.5*m[k] - 0.5*old[k] for k in (1, 2, 3)]
-        ex, ey, ez = (gather(q, x) for q in E_push(By, Bz, now))
         g = x/h
         i = np.minimum(g.astype(int), N - 1)
         f = g - i
         by, bz = By[i]*(1 - f) + By[i + 1]*f, Bz[i]*(1 - f) + Bz[i + 1]*f
+        ex, ey, ez = (gather(q, x) for q in E_push(By, Bz, now, deposited_vxB(x, v, by, bz, now[0])))
         q = dt/2                                         # Boris push
         vm = v + q*np.array([ex, ey, ez])
         t = np.array([np.full_like(by, q*bn), q*by, q*bz])
@@ -157,28 +179,33 @@ def simulate(seed, a):
         r = back & (cell <= s) & (cell >= s - near)
         far = np.where(nr[:s + 1] > 0.01)[0]
         grad = (b[2:] - b[:-2])/(2*h)
-        D.append((b[max(1, s - n3):s + n6 + 1].max(), b[s + int(np.ceil(4/h)):N - int(np.ceil(3/h))].mean(),
+        a0, b0 = s + int(np.ceil(4/h)), N - int(np.ceil(3/h))
+        r2 = (cell >= a0) & (cell < b0)
+        flux = ((v[0][r2] + vs)*v[1][r2]).sum()*w/(b0 - a0) - bn*(0.5*(By[1:] + By[:-1]))[a0:b0].mean()
+        Fxy.append(flux/((a.U + vs)**2 + (a.beta_i + a.beta_e + bt**2)/2))
+        D.append((b[max(1, s - n3):s + n6 + 1].max(), b[a0:b0].mean(),
                   (s - far[0])*h if far.size else 0.0, grad[max(1, s - n3) - 1:s + n3].max(),
                   r.sum(), v[0][r].sum() + vs*r.sum(), v[1][r].sum()))
     tr = np.array([p for p in track if p[0] >= 0.5*a.t_end])
     vs = -np.polyfit(tr[:, 0], tr[:, 1], 1)[0]
     peak, b2, far, grad, cnt, sx, sy = np.array(D).T
     return (vs, peak.mean(), b2.mean(), peak.mean()/b2.mean(), (b2.mean() - 1)/grad.mean(),
-            sx.sum()/cnt.sum(), sy.sum()/cnt.sum(), far.mean())
+            sx.sum()/cnt.sum(), sy.sum()/cnt.sum(), far.mean(), np.mean(Fxy))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name, val in (("h", 0.5), ("L", 45.0), ("t_end", 16.0), ("theta", 85.0), ("U", 3.5),
+    for name, val in (("h", 0.25), ("L", 45.0), ("t_end", 16.0), ("theta", 85.0), ("U", 3.5),
                       ("beta_i", 0.2), ("beta_e", 0.2), ("eta", 0.025), ("r_rh", 3.32)):
         p.add_argument("--" + name, type=float, default=val)
-    p.add_argument("--ppc", type=int, default=432, help="ions per cell (27 x 16 in the engine's 4 x 4 row)")
+    p.add_argument("--ppc", type=int, default=216, help="ions per cell")
     p.add_argument("--seeds", type=int, default=4)
     a = p.parse_args()
     with ProcessPoolExecutor(min(a.seeds, 8)) as pool:
         R = np.array(list(pool.map(simulate, range(1, a.seeds + 1), [a]*a.seeds)))
     names = ("V_s / VA", "peak |B| / B0", "B2 / B0", "overshoot", "ramp width / di",
-             "reflected v_x / VA (shock frame)", "reflected v_y / VA", "reflected ions reach / di")
+             "reflected v_x / VA (shock frame)", "reflected v_y / VA", "reflected ions reach / di",
+             "y momentum flux / normal")
     for q, name in enumerate(names):
         print(f"{name:34s} {R[:, q].mean():8.3f}   seeds {R[:, q].min():.3f} .. {R[:, q].max():.3f}")
 
