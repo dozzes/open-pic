@@ -4,7 +4,7 @@
 sim/
   lib/      shared Lua modules (put on package.path by each case)
   tasks/
-    01_BASELINE/         CLOUD_EXPANSION, TWO_SPECIES_EXPANSION, BANDLE
+    01_BASELINE/         CLOUD_EXPANSION, TWO_SPECIES_EXPANSION
     02_BG_FLOW/          CLOUD_IN_FLOW, ARTIFICIAL_COMET
     03_DIPOLE/           FLOW_ON_DIPOLE, MOON_IN_WIND, OPEN_MAGNETOSPHERE
     04_VERIFICATION/     self-checking tests (CTest label "verification")
@@ -155,7 +155,7 @@ PERPENDICULAR_SHOCK).
 | `parallel_instability` | `run`: a kinetic instability along B0 in a periodic 1D box, growth and frequency vs `linear` |
 | `shock`       | `rankine_hugoniot`, `precursor_k` (standing whistler), `run`: a quasi-1D piston-driven shock, Rankine-Hugoniot checks from the measured fluxes |
 | `reconnection`| `box` (2.5D sheet box), `set_B` from Az, `resistivity` (static cell eta: background, gaussian at the X line, walls; optional hyper-resistivity), `flux`, `quadrupole`, `upstream`, `track` (flux, rate and Hall-field series, standard checks) |
-| `bound_cond`, `cgs`, `diag`, `init_species`, `parts_count`, `print_mpi` | older helpers used by BANDLE |
+| `bound_cond`, `cgs`, `print_mpi` | helpers of the other modules: zero-gradient boundaries, CGS constants, printing |
 
 ## Notes for new cases
 

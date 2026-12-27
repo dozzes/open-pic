@@ -827,15 +827,6 @@ NP, B = ("all", "NP", "Ion density NP / n0", "seq"), ("all", "B", "|B| / B0", "s
 BZ = ("all", "Bz", "Bz / B0", "div")
 
 SIMS = {
-    "BANDLE": {
-        "group": "01_BASELINE", "title": "Dipole in a flow (legacy script)",
-        "text": "The original open-pic example, kept as it was written: a flow along x with a dipole at the "
-                "centre of the box, inside a radius where the fields are held and particles are absorbed. "
-                "The script works in physical (CGS) units and writes no diagnostics of its own besides the "
-                "grid planes, so only the planes are shown, by step number.",
-        "charts": [],
-        "planes": {"axes": ["z", "y"], "quantities": [NP, B, BZ]},
-    },
     "CLOUD_EXPANSION": {
         "group": "01_BASELINE", "title": "Cloud expansion",
         "text": "A dense ball of plasma (10 n0) expands at 2 VA into a cold background at rest in a uniform "
