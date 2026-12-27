@@ -69,7 +69,7 @@ void calc_electrons_velocity(Grid& grid);
 * Calculate electric field                         *
 *                                                  *
 ***************************************************/
-void calc_electric_field(Grid& grid);
+void calc_electric_field(Grid& grid, bool for_push);
 
 /**************************************************
 * Simulation cycle                                *

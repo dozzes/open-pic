@@ -11,10 +11,12 @@
 #include "grid/boundary.h"
 
 #include "lua/use_lua.h"
+#include "util/parallel_rows.h"
 #include "util/stage_timer.h"
 
 #include <fmt/core.h>
 #include <omp.h>
+#include <atomic>
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
@@ -30,6 +32,7 @@ namespace PIC {
 void calc_magnetic_field_half_time(Grid& grid)
 {
     print_tm("calc_magnetic_field_half_time");
+    StageTimer timer("B");
 
     const double  ctau_2h = Config::ctau_2h();
     const index_t kd      = 1;
@@ -37,25 +40,29 @@ void calc_magnetic_field_half_time(Grid& grid)
     const index_t to_ky   = grid.size_y() - kd;
     const index_t to_kz   = grid.size_z() - kd;
 
-#pragma omp parallel for collapse(3)
-    for (index_t kx = kd; kx < to_kx; ++kx)
-    for (index_t ky = kd; ky < to_ky; ++ky)
-    for (index_t kz = kd; kz < to_kz; ++kz)
+    parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
+        [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
     {
-        Cell& cell = grid(kx, ky, kz);
+        Cell* const c = &grid(kx, ky, 0);
+        const Cell* const xm = &grid(kx - 1, ky, 0);
+        const Cell* const ym = &grid(kx, ky - 1, 0);
+        for (index_t kz = z_begin; kz < z_end; ++kz)
+        {
+            Cell& cell = c[kz];
 
-        // Bx at Edge X (i+1/2, j, k)
-        cell.B.x -= ctau_2h * ((cell.E.z - grid(kx, ky - 1, kz).E.z)
-                              - (cell.E.y - grid(kx, ky, kz - 1).E.y));
+            // Bx at Edge X (i+1/2, j, k)
+            cell.B.x -= ctau_2h * ((cell.E.z - ym[kz].E.z)
+                                  - (cell.E.y - c[kz - 1].E.y));
 
-        // By at Edge Y (i, j+1/2, k)
-        cell.B.y -= ctau_2h * ((cell.E.x - grid(kx, ky, kz - 1).E.x)
-                              - (cell.E.z - grid(kx - 1, ky, kz).E.z));
+            // By at Edge Y (i, j+1/2, k)
+            cell.B.y -= ctau_2h * ((cell.E.x - c[kz - 1].E.x)
+                                  - (cell.E.z - xm[kz].E.z));
 
-        // Bz at Edge Z (i, j, k+1/2)
-        cell.B.z -= ctau_2h * ((cell.E.y - grid(kx - 1, ky, kz).E.y)
-                              - (cell.E.x - grid(kx, ky - 1, kz).E.x));
-    }
+            // Bz at Edge Z (i, j, k+1/2)
+            cell.B.z -= ctau_2h * ((cell.E.y - xm[kz].E.y)
+                                  - (cell.E.x - ym[kz].E.x));
+        }
+    });
 }
 
 // The resistive part eta*J of E on the faces, from calc_electric_field.
@@ -150,6 +157,7 @@ void move_particles_full_time(const Grid& grid, Particles& particles, const std:
 void calc_electrons_velocity(Grid& grid)
 {
 	print_tm("calc_electrons_velocity");
+	StageTimer timer("UE");
 
 	const double c_4pi_e_h  = Config::c_4pi_e_h();
 	const double dens_cutoff = Config::dens_cutoff();
@@ -159,43 +167,49 @@ void calc_electrons_velocity(Grid& grid)
 	const index_t to_ky = (grid.size_y() - kd);
 	const index_t to_kz = (grid.size_z() - kd);
 
-#pragma omp parallel for collapse(3)
-    for (index_t kx = kd; kx < to_kx; ++kx)
-    for (index_t ky = kd; ky < to_ky; ++ky)
-    for (index_t kz = kd; kz < to_kz; ++kz)
+    parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
+        [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
     {
-        Cell& cell = grid(kx, ky, kz);
-
-        // --- FACE X: UEx at (i, j+1/2, k+1/2) ---
+        Cell* const c = &grid(kx, ky, 0);
+        const Cell* const xm = &grid(kx - 1, ky, 0);
+        const Cell* const xp = &grid(kx + 1, ky, 0);
+        const Cell* const ym = &grid(kx, ky - 1, 0);
+        const Cell* const yp = &grid(kx, ky + 1, 0);
+        for (index_t kz = z_begin; kz < z_end; ++kz)
         {
-            const double ne_f    = 0.5 * (cell.NP + grid(kx - 1, ky, kz).NP);
-            const double curl_Bx = (grid(kx, ky + 1, kz).B.z - cell.B.z)
-                                 - (grid(kx, ky, kz + 1).B.y - cell.B.y);
-            cell.UE.x = (ne_f > dens_cutoff)
-                ? cell.UP.x - (c_4pi_e_h / ne_f) * curl_Bx
-                : 0.0;
-        }
+            Cell& cell = c[kz];
 
-        // --- FACE Y: UEy at (i+1/2, j, k+1/2) ---
-        {
-            const double ne_f    = 0.5 * (cell.NP + grid(kx, ky - 1, kz).NP);
-            const double curl_By = (grid(kx, ky, kz + 1).B.x - cell.B.x)
-                                 - (grid(kx + 1, ky, kz).B.z - cell.B.z);
-            cell.UE.y = (ne_f > dens_cutoff)
-                ? cell.UP.y - (c_4pi_e_h / ne_f) * curl_By
-                : 0.0;
-        }
+            // --- FACE X: UEx at (i, j+1/2, k+1/2) ---
+            {
+                const double ne_f    = 0.5 * (cell.NP + xm[kz].NP);
+                const double curl_Bx = (yp[kz].B.z - cell.B.z)
+                                     - (c[kz + 1].B.y - cell.B.y);
+                cell.UE.x = (ne_f > dens_cutoff)
+                    ? cell.UP.x - (c_4pi_e_h / ne_f) * curl_Bx
+                    : 0.0;
+            }
 
-        // --- FACE Z: UEz at (i+1/2, j+1/2, k) ---
-        {
-            const double ne_f    = 0.5 * (cell.NP + grid(kx, ky, kz - 1).NP);
-            const double curl_Bz = (grid(kx + 1, ky, kz).B.y - cell.B.y)
-                                 - (grid(kx, ky + 1, kz).B.x - cell.B.x);
-            cell.UE.z = (ne_f > dens_cutoff)
-                ? cell.UP.z - (c_4pi_e_h / ne_f) * curl_Bz
-                : 0.0;
+            // --- FACE Y: UEy at (i+1/2, j, k+1/2) ---
+            {
+                const double ne_f    = 0.5 * (cell.NP + ym[kz].NP);
+                const double curl_By = (c[kz + 1].B.x - cell.B.x)
+                                     - (xp[kz].B.z - cell.B.z);
+                cell.UE.y = (ne_f > dens_cutoff)
+                    ? cell.UP.y - (c_4pi_e_h / ne_f) * curl_By
+                    : 0.0;
+            }
+
+            // --- FACE Z: UEz at (i+1/2, j+1/2, k) ---
+            {
+                const double ne_f    = 0.5 * (cell.NP + c[kz - 1].NP);
+                const double curl_Bz = (xp[kz].B.y - cell.B.y)
+                                     - (yp[kz].B.x - cell.B.x);
+                cell.UE.z = (ne_f > dens_cutoff)
+                    ? cell.UP.z - (c_4pi_e_h / ne_f) * curl_Bz
+                    : 0.0;
+            }
         }
-    }
+    });
 }
 
 // True if the cell or one of its face neighbours is at the density floor.
@@ -272,6 +286,7 @@ static bool near_open_face(index_t x, index_t y, index_t z, index_t nx, index_t 
 void update_spitzer_coefficients(Grid& grid)
 {
     print_tm("update_spitzer_coefficients");
+    StageTimer timer("eta");
 
     const double base_eta  = Config::parameters().resistivity;
     const double Te_ref    = Config::parameters().Spitzer_Te_ref;
@@ -427,15 +442,18 @@ void apply_electron_thermodynamics(Grid& grid)
 
 // Generalised Ohm's law on the Yee (C-grid) stencil:
 // real plasma; E is set to zero there (hybrid approximation breaks down).
-void calc_electric_field(Grid& grid)
+// for_push: also keep eta*J apart (sResistiveE), for the ion push that follows.
+void calc_electric_field(Grid& grid, bool for_push)
 {
     print_tm("calc_electric_field");
+    StageTimer timer("E");
 
     const double c_4pi    = Constants::c_4pi();
     const double e_charge = Constants::e();
     const double k_B      = Constants::k_B();
     const double inv_c    = 1.0 / Constants::c();
     const double inv_h    = 1.0 / grid.step();
+    const double dens_cutoff = Config::dens_cutoff();
 
     // Electron pressure force per unit charge on a face, from the two cells
     // a (high side) and b (low side) that share it.
@@ -445,11 +463,33 @@ void calc_electric_field(Grid& grid)
     // grad(n Te)/(e n_face) below does unless n Te is uniform.
     const double Te_iso   = Config::parameters().Te_isothermal;
     const double kTe_e    = k_B * Te_iso / e_charge;
-    const double n_floor  = std::max(Config::dens_cutoff(), 1e-300);
+    const double n_floor  = std::max(dens_cutoff, 1e-300);
+    // ln n is kept from call to call and renewed only where n has changed: the
+    // moments are held over the stages of field_substeps.
+    struct LnN { double n = -1.0, ln = 0.0; };
+    static GridContainer<LnN> sLnN;
+    if (Te_iso > 0.0)
+    {
+        if (sLnN.size_x() != grid.size_x() || sLnN.size_y() != grid.size_y() || sLnN.size_z() != grid.size_z())
+            sLnN = GridContainer<LnN>(grid.size_x(), grid.size_y(), grid.size_z(), grid.step());
+        parallel_rows(0, grid.size_x(), 0, grid.size_y(), 0, grid.size_z(),
+            [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
+        {
+            const Cell* const c = &grid(kx, ky, 0);
+            LnN* const l = &sLnN(kx, ky, 0);
+            for (index_t kz = z_begin; kz < z_end; ++kz)
+            {
+                const double n = std::max(c[kz].NP, n_floor);
+                if (l[kz].n != n) l[kz] = { n, std::log(n) };
+            }
+        });
+    }
+    const Cell* const cells = &grid(0, 0, 0);
+    const LnN* const ln_n = Te_iso > 0.0 ? &sLnN(0, 0, 0) : nullptr;
     const auto pressure_term = [&](const Cell& a, const Cell& b, double n_face)
     {
-        if (Te_iso > 0.0)
-            return kTe_e * (std::log(std::max(a.NP, n_floor)) - std::log(std::max(b.NP, n_floor))) * inv_h;
+        if (ln_n != nullptr)
+            return kTe_e * (ln_n[&a - cells].ln - ln_n[&b - cells].ln) * inv_h;
         return k_B * (a.NP * a.Te - b.NP * b.Te) * inv_h / (e_charge * n_face);
     };
 
@@ -463,7 +503,7 @@ void calc_electric_field(Grid& grid)
     if (sResistiveE.size_x() != grid.size_x() || sResistiveE.size_y() != grid.size_y()
         || sResistiveE.size_z() != grid.size_z() || sResistiveE.step() != grid.step())
         sResistiveE = GridContainer<DblVector>(grid.size_x(), grid.size_y(), grid.size_z(), grid.step());
-    int any_eta = 0;
+    std::atomic<bool> any_eta{ false };
 
     // hyper_resistivity: -eta_h lap(J) on each face, from the face currents
     // c/(4 pi) curl B of the same component at the six neighbouring faces.
@@ -477,17 +517,22 @@ void calc_electric_field(Grid& grid)
         if (sFaceJ.size_x() != nx || sFaceJ.size_y() != ny || sFaceJ.size_z() != nz
             || sFaceJ.step() != grid.step())
             sFaceJ = GridContainer<DblVector>(nx, ny, nz, grid.step());
-#pragma omp parallel for collapse(3)
-        for (index_t kx = kd; kx < to_kx; ++kx)
-        for (index_t ky = kd; ky < to_ky; ++ky)
-        for (index_t kz = kd; kz < to_kz; ++kz)
+        parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
+            [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
         {
-            const Cell& cell = grid(kx, ky, kz);
-            sFaceJ(kx, ky, kz) = DblVector(
-                ((grid(kx, ky + 1, kz).B.z - cell.B.z) - (grid(kx, ky, kz + 1).B.y - cell.B.y)) * inv_h * c_4pi,
-                ((grid(kx, ky, kz + 1).B.x - cell.B.x) - (grid(kx + 1, ky, kz).B.z - cell.B.z)) * inv_h * c_4pi,
-                ((grid(kx + 1, ky, kz).B.y - cell.B.y) - (grid(kx, ky + 1, kz).B.x - cell.B.x)) * inv_h * c_4pi);
-        }
+            const Cell* const c = &grid(kx, ky, 0);
+            const Cell* const xp = &grid(kx + 1, ky, 0);
+            const Cell* const yp = &grid(kx, ky + 1, 0);
+            DblVector* const J = &sFaceJ(kx, ky, 0);
+            for (index_t kz = z_begin; kz < z_end; ++kz)
+            {
+                const Cell& cell = c[kz];
+                J[kz] = DblVector(
+                    ((yp[kz].B.z - cell.B.z) - (c[kz + 1].B.y - cell.B.y)) * inv_h * c_4pi,
+                    ((c[kz + 1].B.x - cell.B.x) - (xp[kz].B.z - cell.B.z)) * inv_h * c_4pi,
+                    ((xp[kz].B.y - cell.B.y) - (yp[kz].B.x - cell.B.x)) * inv_h * c_4pi);
+            }
+        });
         for (index_t ky = 0; ky < ny; ++ky)
         for (index_t kz = 0; kz < nz; ++kz)
         {
@@ -508,7 +553,7 @@ void calc_electric_field(Grid& grid)
         }
         if (any_periodic())
             periodic_fill(sFaceJ);
-        any_eta = 1;
+        any_eta = true;
     }
     const double hyper_k = eta_h * inv_h * inv_h;
     const auto hyper = [&](index_t x, index_t y, index_t z, double DblVector::* c)
@@ -534,137 +579,149 @@ void calc_electric_field(Grid& grid)
         && dep.size_x() == grid.size_x() && dep.size_y() == grid.size_y() && dep.size_z() == grid.size_z();
     constexpr double W_min = 1.0e-6;   // as in set_grid_UP
 
-#pragma omp parallel for collapse(3) reduction(|: any_eta)
-    for (index_t kx = kd; kx < to_kx; ++kx)
-    for (index_t ky = kd; ky < to_ky; ++ky)
-    for (index_t kz = kd; kz < to_kz; ++kz)
+    parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
+        [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
     {
-        Cell& cell = grid(kx, ky, kz);
-        DblVector etaJ(0.0, 0.0, 0.0);
-
-        // --- FACE X: Ex at (i, j+1/2, k+1/2) ---
+        Cell* const c = &grid(kx, ky, 0);
+        const Cell* const xm = &grid(kx - 1, ky, 0);
+        const Cell* const xp = &grid(kx + 1, ky, 0);
+        const Cell* const ym = &grid(kx, ky - 1, 0);
+        const Cell* const yp = &grid(kx, ky + 1, 0);
+        const Cell* const xmyp = &grid(kx - 1, ky + 1, 0);
+        const Cell* const xpym = &grid(kx + 1, ky - 1, 0);
+        DblVector* const etaJ_row = &sResistiveE(kx, ky, 0);
+        bool row_eta = false;
+        for (index_t kz = z_begin; kz < z_end; ++kz)
         {
-            const double ne_x      = 0.5 * (cell.NP + grid(kx - 1, ky, kz).NP);
-            const double pe_x      = pressure_term(cell, grid(kx - 1, ky, kz), ne_x);
+            Cell& cell = c[kz];
+            DblVector etaJ(0.0, 0.0, 0.0);
 
-            const double By_f = 0.5 * (cell.B.y + grid(kx, ky, kz + 1).B.y);
-            const double Bz_f = 0.5 * (cell.B.z + grid(kx, ky + 1, kz).B.z);
-
-            const double UEy_f = 0.25 * (cell.UE.y + grid(kx, ky + 1, kz).UE.y
-                               + grid(kx - 1, ky, kz).UE.y + grid(kx - 1, ky + 1, kz).UE.y);
-            const double UEz_f = 0.25 * (cell.UE.z + grid(kx, ky, kz + 1).UE.z
-                               + grid(kx - 1, ky, kz).UE.z + grid(kx - 1, ky, kz + 1).UE.z);
-
-            const double curl_Bx = ((grid(kx, ky + 1, kz).B.z - cell.B.z)
-                                  - (grid(kx, ky, kz + 1).B.y - cell.B.y)) * inv_h;
-            const double eta_f   = 0.5 * (cell.eta + grid(kx - 1, ky, kz).eta);
-
-            if (ne_x > Config::dens_cutoff())
-                etaJ.x = eta_f * c_4pi * curl_Bx + hyper(kx, ky, kz, &DblVector::x);
-            cell.E.x = (ne_x > Config::dens_cutoff())
-                ? (UEz_f * By_f - UEy_f * Bz_f) * inv_c
-                  - pe_x
-                  + etaJ.x
-                : 0.0;
-            if (vb_on && ne_x > Config::dens_cutoff() && dep(kx, ky, kz).UP_NP.x > W_min)
+            // --- FACE X: Ex at (i, j+1/2, k+1/2) ---
             {
-                const double UPy_f = 0.25 * (cell.UP.y + grid(kx, ky + 1, kz).UP.y
-                                   + grid(kx - 1, ky, kz).UP.y + grid(kx - 1, ky + 1, kz).UP.y);
-                const double UPz_f = 0.25 * (cell.UP.z + grid(kx, ky, kz + 1).UP.z
-                                   + grid(kx - 1, ky, kz).UP.z + grid(kx - 1, ky, kz + 1).UP.z);
-                cell.E.x += ((UPy_f * Bz_f - UPz_f * By_f)
-                             - dep(kx, ky, kz).VB.x / dep(kx, ky, kz).UP_NP.x) * inv_c;
+                const double ne_x      = 0.5 * (cell.NP + xm[kz].NP);
+                const double pe_x      = pressure_term(cell, xm[kz], ne_x);
+
+                const double By_f = 0.5 * (cell.B.y + c[kz + 1].B.y);
+                const double Bz_f = 0.5 * (cell.B.z + yp[kz].B.z);
+
+                const double UEy_f = 0.25 * (cell.UE.y + yp[kz].UE.y
+                                   + xm[kz].UE.y + xmyp[kz].UE.y);
+                const double UEz_f = 0.25 * (cell.UE.z + c[kz + 1].UE.z
+                                   + xm[kz].UE.z + xm[kz + 1].UE.z);
+
+                const double curl_Bx = ((yp[kz].B.z - cell.B.z)
+                                      - (c[kz + 1].B.y - cell.B.y)) * inv_h;
+                const double eta_f   = 0.5 * (cell.eta + xm[kz].eta);
+
+                if (ne_x > dens_cutoff)
+                    etaJ.x = eta_f * c_4pi * curl_Bx + hyper(kx, ky, kz, &DblVector::x);
+                cell.E.x = (ne_x > dens_cutoff)
+                    ? (UEz_f * By_f - UEy_f * Bz_f) * inv_c
+                      - pe_x
+                      + etaJ.x
+                    : 0.0;
+                if (vb_on && ne_x > dens_cutoff && dep(kx, ky, kz).UP_NP.x > W_min)
+                {
+                    const double UPy_f = 0.25 * (cell.UP.y + yp[kz].UP.y
+                                       + xm[kz].UP.y + xmyp[kz].UP.y);
+                    const double UPz_f = 0.25 * (cell.UP.z + c[kz + 1].UP.z
+                                       + xm[kz].UP.z + xm[kz + 1].UP.z);
+                    cell.E.x += ((UPy_f * Bz_f - UPz_f * By_f)
+                                 - dep(kx, ky, kz).VB.x / dep(kx, ky, kz).UP_NP.x) * inv_c;
+                }
             }
-        }
 
-        // --- FACE Y: Ey at (i+1/2, j, k+1/2) ---
-        {
-            const double ne_y      = 0.5 * (cell.NP + grid(kx, ky - 1, kz).NP);
-            const double pe_y      = pressure_term(cell, grid(kx, ky - 1, kz), ne_y);
-
-            const double Bz_f = 0.5 * (cell.B.z + grid(kx + 1, ky, kz).B.z);
-            const double Bx_f = 0.5 * (cell.B.x + grid(kx, ky, kz + 1).B.x);
-
-            const double UEx_f = 0.25 * (cell.UE.x + grid(kx + 1, ky, kz).UE.x
-                               + grid(kx, ky - 1, kz).UE.x + grid(kx + 1, ky - 1, kz).UE.x);
-            const double UEz_f = 0.25 * (cell.UE.z + grid(kx, ky, kz + 1).UE.z
-                               + grid(kx, ky - 1, kz).UE.z + grid(kx, ky - 1, kz + 1).UE.z);
-
-            const double curl_By = ((grid(kx, ky, kz + 1).B.x - cell.B.x)
-                                  - (grid(kx + 1, ky, kz).B.z - cell.B.z)) * inv_h;
-            const double eta_f   = 0.5 * (cell.eta + grid(kx, ky - 1, kz).eta);
-
-            if (ne_y > Config::dens_cutoff())
-                etaJ.y = eta_f * c_4pi * curl_By + hyper(kx, ky, kz, &DblVector::y);
-            cell.E.y = (ne_y > Config::dens_cutoff())
-                ? (UEx_f * Bz_f - UEz_f * Bx_f) * inv_c
-                  - pe_y
-                  + etaJ.y
-                : 0.0;
-            if (vb_on && ne_y > Config::dens_cutoff() && dep(kx, ky, kz).UP_NP.y > W_min)
+            // --- FACE Y: Ey at (i+1/2, j, k+1/2) ---
             {
-                const double UPx_f = 0.25 * (cell.UP.x + grid(kx + 1, ky, kz).UP.x
-                                   + grid(kx, ky - 1, kz).UP.x + grid(kx + 1, ky - 1, kz).UP.x);
-                const double UPz_f = 0.25 * (cell.UP.z + grid(kx, ky, kz + 1).UP.z
-                                   + grid(kx, ky - 1, kz).UP.z + grid(kx, ky - 1, kz + 1).UP.z);
-                cell.E.y += ((UPz_f * Bx_f - UPx_f * Bz_f)
-                             - dep(kx, ky, kz).VB.y / dep(kx, ky, kz).UP_NP.y) * inv_c;
+                const double ne_y      = 0.5 * (cell.NP + ym[kz].NP);
+                const double pe_y      = pressure_term(cell, ym[kz], ne_y);
+
+                const double Bz_f = 0.5 * (cell.B.z + xp[kz].B.z);
+                const double Bx_f = 0.5 * (cell.B.x + c[kz + 1].B.x);
+
+                const double UEx_f = 0.25 * (cell.UE.x + xp[kz].UE.x
+                                   + ym[kz].UE.x + xpym[kz].UE.x);
+                const double UEz_f = 0.25 * (cell.UE.z + c[kz + 1].UE.z
+                                   + ym[kz].UE.z + ym[kz + 1].UE.z);
+
+                const double curl_By = ((c[kz + 1].B.x - cell.B.x)
+                                      - (xp[kz].B.z - cell.B.z)) * inv_h;
+                const double eta_f   = 0.5 * (cell.eta + ym[kz].eta);
+
+                if (ne_y > dens_cutoff)
+                    etaJ.y = eta_f * c_4pi * curl_By + hyper(kx, ky, kz, &DblVector::y);
+                cell.E.y = (ne_y > dens_cutoff)
+                    ? (UEx_f * Bz_f - UEz_f * Bx_f) * inv_c
+                      - pe_y
+                      + etaJ.y
+                    : 0.0;
+                if (vb_on && ne_y > dens_cutoff && dep(kx, ky, kz).UP_NP.y > W_min)
+                {
+                    const double UPx_f = 0.25 * (cell.UP.x + xp[kz].UP.x
+                                       + ym[kz].UP.x + xpym[kz].UP.x);
+                    const double UPz_f = 0.25 * (cell.UP.z + c[kz + 1].UP.z
+                                       + ym[kz].UP.z + ym[kz + 1].UP.z);
+                    cell.E.y += ((UPz_f * Bx_f - UPx_f * Bz_f)
+                                 - dep(kx, ky, kz).VB.y / dep(kx, ky, kz).UP_NP.y) * inv_c;
+                }
             }
-        }
 
-        // --- FACE Z: Ez at (i+1/2, j+1/2, k) ---
-        {
-            const double ne_z      = 0.5 * (cell.NP + grid(kx, ky, kz - 1).NP);
-            const double pe_z      = pressure_term(cell, grid(kx, ky, kz - 1), ne_z);
-
-            const double Bx_f = 0.5 * (cell.B.x + grid(kx, ky + 1, kz).B.x);
-            const double By_f = 0.5 * (cell.B.y + grid(kx + 1, ky, kz).B.y);
-
-            const double UEx_f = 0.25 * (cell.UE.x + grid(kx + 1, ky, kz).UE.x
-                               + grid(kx, ky, kz - 1).UE.x + grid(kx + 1, ky, kz - 1).UE.x);
-            const double UEy_f = 0.25 * (cell.UE.y + grid(kx, ky + 1, kz).UE.y
-                               + grid(kx, ky, kz - 1).UE.y + grid(kx, ky + 1, kz - 1).UE.y);
-
-            const double curl_Bz = ((grid(kx + 1, ky, kz).B.y - cell.B.y)
-                                  - (grid(kx, ky + 1, kz).B.x - cell.B.x)) * inv_h;
-            const double eta_f   = 0.5 * (cell.eta + grid(kx, ky, kz - 1).eta);
-
-            if (ne_z > Config::dens_cutoff())
-                etaJ.z = eta_f * c_4pi * curl_Bz + hyper(kx, ky, kz, &DblVector::z);
-            cell.E.z = (ne_z > Config::dens_cutoff())
-                ? (UEy_f * Bx_f - UEx_f * By_f) * inv_c
-                  - pe_z
-                  + etaJ.z
-                : 0.0;
-            if (vb_on && ne_z > Config::dens_cutoff() && dep(kx, ky, kz).UP_NP.z > W_min)
+            // --- FACE Z: Ez at (i+1/2, j+1/2, k) ---
             {
-                const double UPx_f = 0.25 * (cell.UP.x + grid(kx + 1, ky, kz).UP.x
-                                   + grid(kx, ky, kz - 1).UP.x + grid(kx + 1, ky, kz - 1).UP.x);
-                const double UPy_f = 0.25 * (cell.UP.y + grid(kx, ky + 1, kz).UP.y
-                                   + grid(kx, ky, kz - 1).UP.y + grid(kx, ky + 1, kz - 1).UP.y);
-                cell.E.z += ((UPx_f * By_f - UPy_f * Bx_f)
-                             - dep(kx, ky, kz).VB.z / dep(kx, ky, kz).UP_NP.z) * inv_c;
-            }
-        }
+                const double ne_z      = 0.5 * (cell.NP + c[kz - 1].NP);
+                const double pe_z      = pressure_term(cell, c[kz - 1], ne_z);
 
-        // A face of a solid cell (a body, see Cell::solid) is a conductor
-        // surface: E = 0 on it, whichever of the two cells it separates is
-        // the solid one. The cell writes only its own (low-side) faces.
-        if (cell.solid())
-        {
-            cell.E = DblVector(0.0, 0.0, 0.0);
-            etaJ = DblVector(0.0, 0.0, 0.0);
+                const double Bx_f = 0.5 * (cell.B.x + yp[kz].B.x);
+                const double By_f = 0.5 * (cell.B.y + xp[kz].B.y);
+
+                const double UEx_f = 0.25 * (cell.UE.x + xp[kz].UE.x
+                                   + c[kz - 1].UE.x + xp[kz - 1].UE.x);
+                const double UEy_f = 0.25 * (cell.UE.y + yp[kz].UE.y
+                                   + c[kz - 1].UE.y + yp[kz - 1].UE.y);
+
+                const double curl_Bz = ((xp[kz].B.y - cell.B.y)
+                                      - (yp[kz].B.x - cell.B.x)) * inv_h;
+                const double eta_f   = 0.5 * (cell.eta + c[kz - 1].eta);
+
+                if (ne_z > dens_cutoff)
+                    etaJ.z = eta_f * c_4pi * curl_Bz + hyper(kx, ky, kz, &DblVector::z);
+                cell.E.z = (ne_z > dens_cutoff)
+                    ? (UEy_f * Bx_f - UEx_f * By_f) * inv_c
+                      - pe_z
+                      + etaJ.z
+                    : 0.0;
+                if (vb_on && ne_z > dens_cutoff && dep(kx, ky, kz).UP_NP.z > W_min)
+                {
+                    const double UPx_f = 0.25 * (cell.UP.x + xp[kz].UP.x
+                                       + c[kz - 1].UP.x + xp[kz - 1].UP.x);
+                    const double UPy_f = 0.25 * (cell.UP.y + yp[kz].UP.y
+                                       + c[kz - 1].UP.y + yp[kz - 1].UP.y);
+                    cell.E.z += ((UPx_f * By_f - UPy_f * Bx_f)
+                                 - dep(kx, ky, kz).VB.z / dep(kx, ky, kz).UP_NP.z) * inv_c;
+                }
+            }
+
+            // A face of a solid cell (a body, see Cell::solid) is a conductor
+            // surface: E = 0 on it, whichever of the two cells it separates is
+            // the solid one. The cell writes only its own (low-side) faces.
+            if (cell.solid())
+            {
+                cell.E = DblVector(0.0, 0.0, 0.0);
+                etaJ = DblVector(0.0, 0.0, 0.0);
+            }
+            else
+            {
+                if (xm[kz].solid()) cell.E.x = etaJ.x = 0.0;
+                if (ym[kz].solid()) cell.E.y = etaJ.y = 0.0;
+                if (c[kz - 1].solid()) cell.E.z = etaJ.z = 0.0;
+            }
+            if (for_push) etaJ_row[kz] = etaJ;
+            row_eta = row_eta || cell.eta > 0.0;
         }
-        else
-        {
-            if (grid(kx - 1, ky, kz).solid()) cell.E.x = etaJ.x = 0.0;
-            if (grid(kx, ky - 1, kz).solid()) cell.E.y = etaJ.y = 0.0;
-            if (grid(kx, ky, kz - 1).solid()) cell.E.z = etaJ.z = 0.0;
-        }
-        sResistiveE(kx, ky, kz) = etaJ;
-        if (cell.eta > 0.0) any_eta = 1;
-    }
-    sResistiveOn = any_eta != 0;
+        if (row_eta && !any_eta.load(std::memory_order_relaxed)) any_eta.store(true, std::memory_order_relaxed);
+    });
+    if (!for_push) return;
+    sResistiveOn = any_eta;
     if (sResistiveOn && any_periodic())
         periodic_fill(sResistiveE);
 }
@@ -708,7 +765,7 @@ static void electric_field_of_B(Grid& grid)
 {
     calc_electrons_velocity(grid);
     set_boundary_conditions("on_set_boundary_UE");
-    calc_electric_field(grid);
+    calc_electric_field(grid, false);
     set_boundary_conditions("on_set_boundary_EF");
 }
 
@@ -722,25 +779,23 @@ static void advance_B_rk4(Grid& grid, double dt)
 {
     print_tm("advance_B_rk4");
 
-    static GridContainer<DblVector> B0, acc, k;
+    static GridContainer<DblVector> B0, acc;
     const index_t nx = grid.size_x(), ny = grid.size_y(), nz = grid.size_z();
     if (B0.size_x() != nx || B0.size_y() != ny || B0.size_z() != nz)
     {
         B0  = GridContainer<DblVector>(nx, ny, nz, grid.step());
         acc = GridContainer<DblVector>(nx, ny, nz, grid.step());
-        k   = GridContainer<DblVector>(nx, ny, nz, grid.step());
     }
     const index_t kd = 1;
     const double c_h = Constants::c() / grid.step();
 
-#pragma omp parallel for collapse(3)
-    for (index_t x = 0; x < nx; ++x)
-    for (index_t y = 0; y < ny; ++y)
-    for (index_t z = 0; z < nz; ++z)
+    parallel_rows(kd, nx - kd, kd, ny - kd, kd, nz - kd,
+        [&](index_t x, index_t y, index_t z_begin, index_t z_end)
     {
-        B0(x, y, z) = grid(x, y, z).B;
-        acc(x, y, z) = DblVector(0.0, 0.0, 0.0);
-    }
+        const Cell* const c = &grid(x, y, 0);
+        DblVector* const b0 = &B0(x, y, 0);
+        for (index_t z = z_begin; z < z_end; ++z) b0[z] = c[z].B;
+    });
 
     static const double stage_dt[4] = { 0.5, 0.5, 1.0, 0.0 };
     static const double weight[4]   = { 1.0, 2.0, 2.0, 1.0 };
@@ -749,28 +804,28 @@ static void advance_B_rk4(Grid& grid, double dt)
         electric_field_of_B(grid);
         const bool last = (s == 3);
         const double a = stage_dt[s]*dt, w = weight[s];
-#pragma omp parallel for collapse(3)
-        for (index_t x = kd; x < nx - kd; ++x)
-        for (index_t y = kd; y < ny - kd; ++y)
-        for (index_t z = kd; z < nz - kd; ++z)
+        // Each cell writes only its own B and reads only E.
+        parallel_rows(kd, nx - kd, kd, ny - kd, kd, nz - kd,
+            [&](index_t x, index_t y, index_t z_begin, index_t z_end)
         {
-            const Cell& cell = grid(x, y, z);
-            // -c curl E on the edges, the stencil of calc_magnetic_field_half_time
-            const DblVector dB(
-                -c_h * ((cell.E.z - grid(x, y - 1, z).E.z) - (cell.E.y - grid(x, y, z - 1).E.y)),
-                -c_h * ((cell.E.x - grid(x, y, z - 1).E.x) - (cell.E.z - grid(x - 1, y, z).E.z)),
-                -c_h * ((cell.E.y - grid(x - 1, y, z).E.y) - (cell.E.x - grid(x, y - 1, z).E.x)));
-            k(x, y, z) = dB;
-            acc(x, y, z) += w*dB;
-        }
-#pragma omp parallel for collapse(3)
-        for (index_t x = kd; x < nx - kd; ++x)
-        for (index_t y = kd; y < ny - kd; ++y)
-        for (index_t z = kd; z < nz - kd; ++z)
-        {
-            grid(x, y, z).B = last ? B0(x, y, z) + (dt/6.0)*acc(x, y, z)
-                                   : B0(x, y, z) + a*k(x, y, z);
-        }
+            Cell* const c = &grid(x, y, 0);
+            const Cell* const xm = &grid(x - 1, y, 0);
+            const Cell* const ym = &grid(x, y - 1, 0);
+            const DblVector* const b0 = &B0(x, y, 0);
+            DblVector* const sum = &acc(x, y, 0);
+            for (index_t z = z_begin; z < z_end; ++z)
+            {
+                Cell& cell = c[z];
+                // -c curl E on the edges, the stencil of calc_magnetic_field_half_time
+                const DblVector dB(
+                    -c_h * ((cell.E.z - ym[z].E.z) - (cell.E.y - c[z - 1].E.y)),
+                    -c_h * ((cell.E.x - c[z - 1].E.x) - (cell.E.z - xm[z].E.z)),
+                    -c_h * ((cell.E.y - xm[z].E.y) - (cell.E.x - ym[z].E.x)));
+                if (s == 0) sum[z] = w*dB;
+                else        sum[z] += w*dB;
+                cell.B = last ? b0[z] + (dt/6.0)*sum[z] : b0[z] + a*dB;
+            }
+        });
         set_boundary_conditions("on_set_boundary_MF");
     }
 }
@@ -779,6 +834,7 @@ static void advance_B_rk4(Grid& grid, double dt)
 // the E in the grid, or field_substeps RK4 steps.
 static void advance_B_half_step(Grid& grid)
 {
+    StageTimer timer("half_B");
     const int n = Config::parameters().field_substeps;
     if (n <= 0)
     {
@@ -1147,6 +1203,7 @@ void collect_to_main_grid(Grid& target, const std::vector<ThreadDeposit>& deposi
 void finalize_main_grid(Grid& grid)
 {
     print_tm("finalize_main_grid");
+    StageTimer timer("finalize");
 
     // 1. Calculate ion velocities (UP) using raw weights: face momentum over
     // face weight, then copy the raw NP and UP to the grid.
@@ -1244,6 +1301,7 @@ move_particles_full_time(grid, particles, ParticleGroups::all_particles_name);
 // it reaches the particles. (Checking one cell missed blow-ups elsewhere.)
 void check_finite_fields(const Grid& grid, const char* stage)
 {
+    StageTimer timer("finite");
     const index_t n = grid.raw_size();
     index_t bad = 0;
 #pragma omp parallel for reduction(+: bad)
@@ -1278,6 +1336,7 @@ public:
     // deposits, so the density floor and vacuum cells stay as they were.
     void extrapolate(Grid& grid)
     {
+        StageTimer timer("moments");
         const index_t n = grid.raw_size();
         std::swap(np_[0], np_[1]);
         std::swap(up_[0], up_[1]);
@@ -1480,7 +1539,7 @@ void simulate(Grid& grid, Particles& particles)
             {
                 update_spitzer_coefficients(grid);
             }
-            calc_electric_field(grid);
+            calc_electric_field(grid, true);
             check_finite_fields(grid, "calc_electric_field");
             set_boundary_conditions("on_set_boundary_EF");
 
@@ -1562,7 +1621,7 @@ void simulate(Grid& grid, Particles& particles)
 
             // --- STEP 6: Electric field calculation (E: n+1/2)
             // Solve generalized Ohm's law using current magnetic field and electron dynamics
-            calc_electric_field(grid);
+            calc_electric_field(grid, true);
             check_finite_fields(grid, "calc_electric_field");
             set_boundary_conditions("on_set_boundary_EF");
 

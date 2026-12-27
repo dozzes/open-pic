@@ -7,6 +7,7 @@
 #include "core/check_particle.h"
 #include "lua/call_lua_function.h"
 #include "grid/boundary.h"
+#include "util/stage_timer.h"
 
 #include <fmt/core.h>
 #include <algorithm>
@@ -91,6 +92,7 @@ void set_boundary_grid(Grid* grid)
 // periodic ghost layers.
 void set_boundary_conditions(const std::string& lua_func_name)
 {
+    StageTimer timer("boundary");
     if (!call_lua_function(lua_func_name.c_str()))
     {
         std::string msg = fmt::format("Please check function \"{}\" in \"{}\" and restart.", lua_func_name, PIC::Config::cfg_script_name());

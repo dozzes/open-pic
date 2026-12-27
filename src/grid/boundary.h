@@ -101,34 +101,37 @@ void periodic_fill(GridT& g)
     const auto& p = Config::parameters();
     const index_t nx = g.size_x(), ny = g.size_y(), nz = g.size_z();
 
-    if (p.periodic_z)
+#pragma omp parallel
     {
-#pragma omp parallel for
-        for (index_t i = 0; i < nx; ++i)
-        for (index_t j = 0; j < ny; ++j)
+        if (p.periodic_z)
         {
-            g(i, j, 0)      = g(i, j, nz - 2);
-            g(i, j, nz - 1) = g(i, j, 1);
+#pragma omp for
+            for (index_t i = 0; i < nx; ++i)
+            for (index_t j = 0; j < ny; ++j)
+            {
+                g(i, j, 0)      = g(i, j, nz - 2);
+                g(i, j, nz - 1) = g(i, j, 1);
+            }
         }
-    }
-    if (p.periodic_y)
-    {
-#pragma omp parallel for
-        for (index_t i = 0; i < nx; ++i)
-        for (index_t k = 0; k < nz; ++k)
+        if (p.periodic_y)
         {
-            g(i, 0, k)      = g(i, ny - 2, k);
-            g(i, ny - 1, k) = g(i, 1, k);
+#pragma omp for
+            for (index_t i = 0; i < nx; ++i)
+            for (index_t k = 0; k < nz; ++k)
+            {
+                g(i, 0, k)      = g(i, ny - 2, k);
+                g(i, ny - 1, k) = g(i, 1, k);
+            }
         }
-    }
-    if (p.periodic_x)
-    {
-#pragma omp parallel for
-        for (index_t j = 0; j < ny; ++j)
-        for (index_t k = 0; k < nz; ++k)
+        if (p.periodic_x)
         {
-            g(0, j, k)      = g(nx - 2, j, k);
-            g(nx - 1, j, k) = g(1, j, k);
+#pragma omp for
+            for (index_t j = 0; j < ny; ++j)
+            for (index_t k = 0; k < nz; ++k)
+            {
+                g(0, j, k)      = g(nx - 2, j, k);
+                g(nx - 1, j, k) = g(1, j, k);
+            }
         }
     }
 }
