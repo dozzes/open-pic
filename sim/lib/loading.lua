@@ -14,6 +14,9 @@ FUNCTIONS
                                            stratified set of n^3 velocities in every cell of
                                            size h (one set per flux tube with tubes = {ny, nz};
                                            weighted, denser near v_x = 0, with focus)
+   gridded_maxwellian(h, n, s, seed, np, nv, vmax) -> velocity function: the same n^3
+                                           velocities in every cell on a quadrature grid in
+                                           (v_x, v_perp, gyrophase), weighted by the Maxwellian
    maxwellian(vth, seed, drift)         -> velocity function: drifting Maxwellian, thermal speed
                                            vth = sqrt(k T / m) per component
 
@@ -236,6 +239,20 @@ local function radical_inverse(i, base)
    return r
 end
 
+-- A fixed random permutation of 1..N (Fisher-Yates, Park-Miller)
+local function shuffle(N, seed)
+   local slot = {}
+   for i = 1, N do slot[i] = i end
+   local r = math.floor(seed or 12345) % 2147483647
+   if r <= 0 then r = r + 2147483646 end
+   for i = N, 2, -1 do
+      r = (r*16807) % 2147483647
+      local j = 1 + r % i
+      slot[i], slot[j] = slot[j], slot[i]
+   end
+   return slot
+end
+
 --[[
    Quiet start for lattice{d = h/n, v = ...}: the n^3 particles of every
    cell get the same n^3 velocities, so the load is periodic with the cell
@@ -324,16 +341,7 @@ function P.quiet_maxwellian(h, n, s, drift, seed, tubes, focus)
       end
       sets[t], weights[t] = u, w
    end
-   -- the lattice site -> velocity map: a shuffle (Fisher-Yates, Park-Miller)
-   local slot = {}
-   for i = 1, N do slot[i] = i end
-   local r = math.floor(seed or 12345) % 2147483647
-   if r <= 0 then r = r + 2147483646 end
-   for i = N, 2, -1 do
-      r = (r*16807) % 2147483647
-      local j = 1 + r % i
-      slot[i], slot[j] = slot[j], slot[i]
-   end
+   local slot = shuffle(N, seed)                 -- the lattice site -> velocity map
    local d = h/n
    local function local_index(x)
       local i = math.floor((x % h)/d)
@@ -359,6 +367,89 @@ function P.quiet_maxwellian(h, n, s, drift, seed, tubes, focus)
       local k = slot[1 + local_index(x) + n*(local_index(y) + n*local_index(z))]
       local u = sets[tube(y, z)]
       return dx + u[1][k], dy + u[2][k], dz + u[3][k]
+   end
+end
+
+-- Nodes and weights of the n-point Gauss-Laguerre rule (weight exp(-t) on t > 0).
+local function gauss_laguerre(n)
+   local function L(m, t)
+      local a, b = 1.0, 1.0 - t
+      if m == 0 then return a end
+      for k = 1, m - 1 do a, b = b, ((2*k + 1 - t)*b - k*a)/(k + 1) end
+      return b
+   end
+   local t, w = {}, {}
+   local dt, lo = 0.01, 0.0
+   while #t < n do                               -- all roots are in 0 < t < 4 n
+      local a, b = lo, lo + dt
+      if L(n, a)*L(n, b) <= 0.0 then
+         for _ = 1, 60 do
+            local c = 0.5*(a + b)
+            if L(n, a)*L(n, c) <= 0.0 then b = c else a = c end
+         end
+         local r = 0.5*(a + b)
+         t[#t + 1] = r
+         w[#w + 1] = r/((n + 1)*L(n + 1, r))^2
+      end
+      lo = lo + dt
+   end
+   return t, w
+end
+
+--[[
+   Quiet start on a quadrature grid, for instabilities set by a velocity
+   resonance: as quiet_maxwellian, the n^3 particles of every cell get the
+   same n^3 velocities (gyrotropic about x), but the velocities form a grid:
+   np equidistant v_x over +-vmax thermal speeds (Gaussian weights) times nv
+   v_perp (Gauss-Laguerre nodes in v_perp^2/2) times n^3/(np nv) gyrophases,
+   turned by a golden-ratio step from one (v_x, v_perp) to the next and equal
+   for v_x and -v_x. The function returns the weight as its fourth value.
+
+   A ballistic mode of a grid with the spacing dv in v_x has its first
+   recurrence at 2 pi/(k_x dv); until then the grid gives the linear response
+   of the continuous Maxwellian far better than the same number of quantiles
+   (quiet_maxwellian), where every v_x has a single v_perp and phase.
+
+   s = {sx, sperp, sperp}: thermal speeds (exact weighted variances).
+]]
+function P.gridded_maxwellian(h, n, s, seed, np, nv, vmax)
+   local N = n*n*n
+   local nf = N//(np*nv)
+   assert(np*nv*nf == N, "gridded_maxwellian: n^3 must be a multiple of np*nv")
+   local t, wt = gauss_laguerre(nv)
+   local u, w = { {}, {}, {} }, {}
+   for i = 0, np - 1 do
+      local x  = (i - 0.5*(np - 1))*2.0*vmax/(np - 1)
+      local ip = math.min(i, np - 1 - i)
+      for j = 0, nv - 1 do
+         local vperp = math.sqrt(2.0*t[j + 1])
+         for l = 0, nf - 1 do
+            local phi = 2.0*math.pi*(l + ((ip*nv + j)*0.6180339887498949) % 1.0)/nf
+            local m = #w + 1
+            w[m] = math.exp(-0.5*x*x)*wt[j + 1]
+            u[1][m], u[2][m], u[3][m] = x, vperp*math.cos(phi), vperp*math.sin(phi)
+         end
+      end
+   end
+   local W = 0.0
+   for m = 1, N do W = W + w[m] end
+   for m = 1, N do w[m] = w[m]*N/W end
+   for c = 1, 3 do
+      local a, v = 0.0, 0.0
+      for m = 1, N do a = a + w[m]*u[c][m] end
+      a = a/N
+      for m = 1, N do v = v + w[m]*(u[c][m] - a)^2 end
+      v = math.sqrt(v/N)
+      for m = 1, N do u[c][m] = (u[c][m] - a)/v*s[c] end
+   end
+   local slot = shuffle(N, seed)
+   local d = h/n
+   local function local_index(x)
+      return math.max(0, math.min(n - 1, math.floor((x % h)/d)))
+   end
+   return function(x, y, z)
+      local m = slot[1 + local_index(x) + n*(local_index(y) + n*local_index(z))]
+      return u[1][m], u[2][m], u[3][m], w[m]
    end
 end
 

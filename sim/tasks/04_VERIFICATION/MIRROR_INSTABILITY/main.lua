@@ -31,17 +31,16 @@
 
    Loading. At beta 5 the thermal fluctuations of a random (or of any
    cell-to-cell different) load reach ~1e-2 B0 per mode, the level of the
-   signal, so the protons are a quiet start: the same 10^3 velocities in
-   every cell (loading.quiet_maxwellian, gyrotropic about x and turned to
-   B0). The growth is set by the few ions near the transit resonance
-   v_par ~ 0, and an unweighted set samples them so coarsely that the rates
-   depend on the set: gamma(7) from -19 % to +10 % of the theory for
-   9^3 .. 12^3 velocities. The set is therefore weighted (focus = 0.75):
-   4 times denser, with 4 times lighter particles, near v_par = 0; then
-   9^3 .. 12^3 give gamma(5), gamma(7) = +6 .. +13 % for all sets. Neither
-   tau / 2 nor h / 2 changes the rates by more than 1 %. Flux tubes across
-   the box (the tubes option) do not work here: the ions stream along the
-   oblique B0 across the tubes and mix the sets, which is noise again.
+   signal, so the protons are a quiet start: the same 1000 velocities in
+   every cell, gyrotropic about x and turned to B0. The growth is set by
+   the few ions near the transit resonance v_par ~ 0, and a random-like set
+   resolves them too coarsely: with loading.quiet_maxwellian the rates were
+   8 .. 20 % above the theory, and depended on the set. Here v_par is on a
+   uniform grid with Maxwellian weights (loading.gridded_maxwellian: 40
+   values up to 4 thermal speeds, 5 speeds v_perp at the Gauss-Laguerre
+   nodes, 5 gyrophases). Flux tubes across the box (the tubes option) do not
+   work: the ions stream along the oblique B0 across the tubes and mix the
+   sets, which is noise again.
 
    Setup: 128 x 4 x 4 cells of h = 0.98 d_i, periodic, 1000 protons per
    cell, tau = 0.05/Wci, 2 field substeps, t_end = 50/Wci.
@@ -51,15 +50,15 @@
    Measured: the Fourier projection of dB_par = dB . b0 = sin(theta) dB_y
    on each seeded mode. The growth rate is the least-squares slope of
    ln|dB_par| over t = 10 .. 50 / Wci (after the start-up transient of the
-   seed, which is not the eigenmode; mode 7 grows from 3e-3 to 2.5e-2 B0).
-   Result: gamma = +8, +12, +10, +20 % of the theory for m = 3, 5, 7, 9,
-   a systematic excess of about 10 % (m = 3 also beats with a damped mode
-   excited by the seed).
+   seed, which is not the eigenmode; mode 7 grows from 2.9e-3 to 1.9e-2 B0).
+   Result: gamma = -4.2, -1.1, -2.8, -9.7 % of the theory for m = 3, 5, 7,
+   9; with h and tau 1.5 times smaller -4.3, -1.4, -2.7, -8.1 %, so the
+   rest is not the grid.
 
-   Checks: gamma(7) within 15 % of the theory, gamma(3) and gamma(5) within
-   20 %, gamma(9) within 30 %; the mode is non-propagating (the phase drift
-   |w_r| < 0.2 gamma); dB_par and the density of mode 7 are anticorrelated;
-   T_perp/T_par falls during the run; no lost particles.
+   Checks: gamma(3), gamma(5), gamma(7), gamma(9) within 8, 5, 6, 13 % of the
+   theory; the mode is non-propagating (the phase drift |w_r| < 0.2 gamma);
+   dB_par and the density of mode 7 are anticorrelated; T_perp/T_par falls
+   during the run; no lost particles.
 ]]
 
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
@@ -93,10 +92,10 @@ local cth, sth = 1/math.sqrt(5), 2/math.sqrt(5)   -- tan theta = 2
 
 -- python tools/mirror_theory.py --case: mirror_root(k sin theta, k cos theta, 5, 1.7)
 local modes = {
-   { m = 3, gamma = 0.029081, tol = 0.20 },
-   { m = 5, gamma = 0.043648, tol = 0.20 },
-   { m = 7, gamma = 0.049599, tol = 0.15 },
-   { m = 9, gamma = 0.040065, tol = 0.30 },
+   { m = 3, gamma = 0.029081, tol = 0.08 },
+   { m = 5, gamma = 0.043648, tol = 0.05 },
+   { m = 7, gamma = 0.049599, tol = 0.06 },
+   { m = 9, gamma = 0.040065, tol = 0.13 },
 }
 local main = 3                                    -- the fastest, m = 7
 local seed = 3.0e-3
@@ -119,16 +118,14 @@ for i = 0, NX - 1 do
 end
 
 -- protons: bi-Maxwellian about b0, thermal speeds sqrt(T/m) = sqrt(beta/2) V_A;
--- the quiet set (the same in every cell, weighted: 4 times denser near
--- v_par = 0, the transit resonance) is gyrotropic about x and is turned by
--- theta about z
+-- the quiet set (the same in every cell, v_par on a uniform grid with
+-- Maxwellian weights) is gyrotropic about x and is turned by theta about z
 local spar  = math.sqrt(beta_par/2)*VA
 local sperp = spar*math.sqrt(Aniso)
 local nq = 10
-local focus = 0.75
 pic_particle_groups:create_group("protons", 1.0, 1.0, Diagnostics.save_grid_values)
 local gid = pic_particle_groups:get_group("protons").id
-local quiet = loading.quiet_maxwellian(h, nq, { spar, sperp, sperp }, nil, 4242, nil, focus)
+local quiet = loading.gridded_maxwellian(h, nq, { spar, sperp, sperp }, 4242, 40, 5, 4.0)
 local function vel(x, y, z)
    local u1, u2, u3, w = quiet(x, y, z)
    return u1*cth - u2*sth, u1*sth + u2*cth, u3, w

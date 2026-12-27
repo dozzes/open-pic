@@ -168,7 +168,7 @@ foreach(case_dir ${OPIC_VERIFICATION_CASES})
         set_tests_properties(verification.${case_name} PROPERTIES
             ENVIRONMENT "OPIC_NO_PAUSE=1"
             PASS_REGULAR_EXPRESSION "VERIFICATION PASSED"
-            FAIL_REGULAR_EXPRESSION "VERIFICATION FAILED"
+            FAIL_REGULAR_EXPRESSION "VERIFICATION FAILED;Lua Runtime Error"
             LABELS verification
             TIMEOUT 1200)
     endif()
@@ -190,6 +190,7 @@ if(OPIC_SMOKE_TESTS)
                      WORKING_DIRECTORY "${work_dir}")
             set_tests_properties(smoke.${group_name}.${case_name} PROPERTIES
                 ENVIRONMENT "OPIC_NO_PAUSE=1;OPIC_MAX_STEPS=5"
+                FAIL_REGULAR_EXPRESSION "Lua Runtime Error"
                 LABELS smoke
                 TIMEOUT 600)
         endif()

@@ -6,6 +6,8 @@
 
 #include <fmt/core.h>
 
+#include <stdexcept>
+
 bool call_lua_function(const char* func_name)
 {
     auto& lua = get_lua_state();
@@ -30,6 +32,23 @@ bool call_lua_function(const char* func_name)
         return false;
     }
     return true;
+}
+
+void call_lua_hook(const char* func_name)
+{
+    auto& lua = get_lua_state();
+    sol::state_view sv(static_cast<lua_State*>(lua));
+
+    sol::protected_function f = sv[func_name];
+    if (!f.valid())
+        return;
+
+    auto result = f();
+    if (!result.valid())
+    {
+        const sol::error err = result;
+        throw std::runtime_error(fmt::format("Lua Runtime Error in '{}': {}", func_name, err.what()));
+    }
 }
 
 bool lua_validate_particle(const Particle& particle)

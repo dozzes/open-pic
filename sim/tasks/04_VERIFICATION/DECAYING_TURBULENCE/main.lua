@@ -31,21 +31,22 @@
    + Ohmic heat (see ORSZAG_TANG).
 
    Checks:
-     - K/E0 and W/E0 follow the reference within 0.03 at every 4/Wci over
-       the run (t_end = 64/Wci, about six nonlinear times);
+     - K/E0 within 0.025 and W/E0 within 0.02 of the reference at every 4/Wci
+       over the run (t_end = 64/Wci, about six nonlinear times);
      - the cascade: the high-k share of the magnetic power follows the
-       reference within 0.05 at every 8/Wci (it rises from 0 to ~0.3);
-     - the decay: (K + W)/E0 at t_end within 0.04 of the reference;
-     - E_tot is conserved within 5 % of E0: E_tot/E0 grows steadily,
-       by ~7e-4 per 1/Wci, a numerical heating of the ions by the
-       particle noise (the ion heat is 0.67 E0 here against 0.24 E0 in
-       ORSZAG_TANG, where E_tot stays within 1 %);
+       reference within 0.02 at every 8/Wci (it rises from 0 to ~0.3);
+     - the decay: (K + W)/E0 at t_end within 0.025 of the reference;
+     - E_tot is conserved within 3.8 % of E0. It grows steadily: a numerical
+       heating of the ions, mostly by the particle noise. Its growth from
+       t = 4 to 12/Wci is 0.0047, 0.0025 and 0.0015 E0 with 27, 64 and 216
+       particles per cell, about 0.0010 + 0.099/N; tau / 2 does not change
+       it. The part that does not fall with N is not explained;
      - no NaN, no lost particles.
    Info: the shell spectrum of the magnetic power at t_end (series file)
    against the reference.
 
    Parameters: h = di, 66 x 66 x 6 nodes (64 x 64 x 4 cells, periodic in
-   all directions), 64 particles per cell with a quiet start, vth_i =
+   all directions), 125 particles per cell with a quiet start, vth_i =
    0.2 VA, beta_e = 1 (isothermal), tau = 0.05/Wci, field_substeps = 2, cell
    resistivity alpha = 0.02.
 
@@ -54,11 +55,11 @@
    of the magnetic power at t_end, reference), grid planes z = NZ/2 every
    1/8 of the run, verification_result.txt.
 
-   Measured (full run, 392 s on 4 threads): max |K/E0 - ref| = 0.025,
-   max |W/E0 - ref| = 0.012, max |share - ref| = 0.008; at t_end
-   (K + W)/E0 = 0.755 (ref 0.770), high-k share 0.320 (ref 0.314);
-   E_tot drift 0.043 E0; spectrum share in k/k0 = 4..7: 0.249 (ref
-   0.254), 8..15: 0.052 (ref 0.049).
+   Measured (150 s on 13 threads): max |K/E0 - ref| = 0.021,
+   max |W/E0 - ref| = 0.013, max |share - ref| = 0.010; at t_end
+   (K + W)/E0 = 0.760 (ref 0.770), high-k share 0.322 (ref 0.314);
+   E_tot drift 0.033 E0 (0.043 with 64 particles per cell); spectrum share
+   in k/k0 = 4..7: 0.250 (ref 0.254), 8..15: 0.053 (ref 0.049).
 ]]
 
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./"
@@ -194,8 +195,8 @@ for i = 0, NX - 1 do
 end
 
 pic_particle_groups:create_group("ions", 1.0, 1.0, Diagnostics.save_grid_values)
-local quiet = loading.quiet_maxwellian(h, 4, { vth, vth, vth }, nil, 4711)
-local parts = loading.lattice{ group = "ions", dens = n0, d = h/4,
+local quiet = loading.quiet_maxwellian(h, 5, { vth, vth, vth }, nil, 4711)
+local parts = loading.lattice{ group = "ions", dens = n0, d = h/5,
    v = function(x, y, z)
       local wx, wy, wz = quiet(x, y, z)
       local ux, uy = flow(x - x1, y - y1)
@@ -420,16 +421,16 @@ callbacks.on_end(verify.at_last_step(function()
    verify.info(string.format("initial energies: K = %.4e erg, W = %.4e erg (K/W = %.4f), high-k share %.2e",
       K0, W0, K0/W0, share0))
    verify.check_true("no NaN in the energies", not rec.nan)
-   verify.check("max |K/E0 - reference| over the run", rec.dK, 0.03)
-   verify.check("max |W/E0 - reference| over the run", rec.dW, 0.03)
-   verify.check("cascade: max |high-k share - reference| over the run", rec.dS, 0.05)
+   verify.check("max |K/E0 - reference| over the run", rec.dK, 0.025)
+   verify.check("max |W/E0 - reference| over the run", rec.dW, 0.02)
+   verify.check("cascade: max |high-k share - reference| over the run", rec.dS, 0.02)
    local l = rec.last
    verify.info(string.format("t*Wci = %.0f: (K + W)/E0 = %.4f (reference %.4f), high-k share %.3f (reference %.3f)",
       l.t, l.KW, l.KWref, l.share, l.share_ref))
-   verify.check("decay: |(K + W)/E0 - reference| at t_end", math.abs(l.KW - l.KWref), 0.04)
+   verify.check("decay: |(K + W)/E0 - reference| at t_end", math.abs(l.KW - l.KWref), 0.025)
    local dE = 0.0
    for i = 1, #rec.Et do dE = math.max(dE, math.abs(rec.Et[i] - Etot0/E0)) end
-   verify.check("energy budget: max |E_tot + Joule - E_tot(0)| / E0", dE, 0.05)
+   verify.check("energy budget: max |E_tot + Joule - E_tot(0)| / E0", dE, 0.038)
    local s4, s8 = 0.0, 0.0
    for q = 4, 7 do s4 = s4 + spec[q] end
    for q = 8, 15 do s8 = s8 + spec[q] end

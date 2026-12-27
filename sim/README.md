@@ -47,6 +47,7 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | PARALLEL_WAVES | L / R wave frequencies vs the scheme dispersion |
 | WAVE_DISPERSION | L and R wave frequencies from k di << 1 to k di > 1 vs the hybrid dispersion |
 | ION_ACOUSTIC | ion-acoustic speed with isothermal electrons |
+| RESISTIVE_DECAY | a force-free field in ions at rest decays as exp(-eta c^2 k^2 t/4 pi); eta J is electron-ion friction and must not push the ions |
 | ION_LANDAU_DAMPING | ion acoustic wave with warm ions (Te = Ti): A(t) vs the exact linear Vlasov solution, frequency and damping rate vs the least-damped pole (`tools/ion_landau_theory.py`) |
 | ISOTHERMAL_CURL_FREE | the electron pressure field makes no B |
 | ION_BEAM_INSTABILITY | growth rate and frequency of the right-hand resonant ion beam instability vs linear theory |
@@ -57,10 +58,10 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | OBLIQUE_WAVES | oblique fast, Alfvén and slow eigenmodes in a periodic plane: frequencies vs the scheme dispersion and the Hall-MHD continuum, constant amplitudes |
 | CP_ALFVEN_NONLINEAR | a circularly polarised wave with dB = B0 (exact nonlinear solution): frequency, amplitude, uniform \|B\| and density, no harmonics, energy |
 | PARAMETRIC_DECAY | decay of a large-amplitude Alfvén pump into an ion acoustic and a backward Alfvén wave: growth rates and frequencies of the density modes vs the dispersion relation (`tools/parametric_decay_theory.py`), pump depletion |
-| MIRROR_INSTABILITY | growth rates of mirror modes at 63° to B0 (beta_par = 5, T_perp/T_par = 1.7; the parallel EMIC mode cannot grow in the box) vs hybrid kinetic linear theory (`tools/mirror_theory.py`; quiet start weighted toward the transit resonance v_par = 0), non-propagating, dB_par anticorrelated with n, anisotropy falls |
-| GEM_RECONNECTION | GEM challenge (Harris sheet, Birn et al. 2001): onset time, peak dpsi/dt vs the published hybrid runs, rate with upstream B and V_A, saturated flux, Hall quadrupole; localized eta at the X line (massless electrons give no other non-ideal E), hyper-resistivity against the 2h mode along B |
-| FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection stays fast with the guide field B0 |
-| SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot, overshoot, reflected ions |
+| MIRROR_INSTABILITY | growth rates of mirror modes at 63° to B0 (beta_par = 5, T_perp/T_par = 1.7; the parallel EMIC mode cannot grow in the box) vs hybrid kinetic linear theory (`tools/mirror_theory.py`; quiet start on a uniform v_par grid, which resolves the transit resonance v_par = 0), non-propagating, dB_par anticorrelated with n, anisotropy falls |
+| GEM_RECONNECTION | GEM challenge (Harris sheet, Birn et al. 2001): peak dpsi/dt, rate with upstream B and V_A, saturated flux and Hall quadrupole vs published Vlasov, PIC and hybrid runs; localized eta at the X line (massless electrons give no other non-ideal E), calibrated to the kinetic onset time, hyper-resistivity against the 2h mode along B |
+| FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection with the guide field B0 vs an earlier run (regression only) |
+| SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot; speed, overshoot, ramp and reflected ions vs an independent 1D hybrid code (`tools/hybrid_shock_1d.py`) |
 | SHOCK_QUASI_PARALLEL | theta_Bn = 30°, M_A ~ 4.2: jumps, upstream waves driven by the backstreaming ions |
 | SHOCK_WHISTLER_PRECURSOR | theta_Bn = 45°, M_A ~ 1.9: phase-standing whistler precursor, its wavelength vs the dispersion relation |
 | KELVIN_HELMHOLTZ_HALL | linear KH growth vs the compressible linear theory (Wronskian shooting), both signs of B0 . (curl U): the Hall asymmetry |
@@ -146,11 +147,11 @@ PERPENDICULAR_SHOCK).
 | module        | contents                                                                      |
 |---------------|-------------------------------------------------------------------------------|
 | `plasma`      | species and scales (`species`, `set_scales`), `steps`, `log`, `write_params`, `save_planes` (one x/y/z plane per save), `cell_resistivity`, `Te_of_beta`, `sound_speed`, `isothermal_electrons` |
-| `loading`     | `domain`, quiet `lattice` loading (constant or per-position velocity), `ball`/`ellipsoid` masks, `radial_velocity`, `inflow_x` injector, `quiet_maxwellian` (the same stratified velocity set in every cell; optional flux tubes and weighting toward v_x = 0), `gaussian` and `maxwellian` (private generator, reproducible) |
+| `loading`     | `domain`, quiet `lattice` loading (constant or per-position velocity), `ball`/`ellipsoid` masks, `radial_velocity`, `inflow_x` injector, `quiet_maxwellian` (the same stratified velocity set in every cell; optional flux tubes and weighting toward v_x = 0), `gridded_maxwellian` (the same with v_x on a uniform grid, for resonances), `gaussian` and `maxwellian` (private generator, reproducible) |
 | `em_field`    | uniform fields, dipoles, `planet_dipole_imf` (divergence-free dipole + IMF, solid absorbing body), `from_potential`, `coil_potential`, `in_body` |
 | `callbacks`   | `install` (zero-gradient boundaries by default), `on_begin`, `on_end`, `on_moved` |
 | `monitor`     | `install` (max\|B\|, max/min NP, max\|UP\| to `monitor.txt`), `group_moments`, `time_step` (advection, sound, gyration and whistler limits) |
-| `verify`      | `start`, `check`, `check_close`, `info`, `at_last_step`, `finish`, `fit_slope` and field helpers |
+| `verify`      | `start`, `check`, `check_close`, `check_previous` (regression against an earlier run), `info`, `at_last_step`, `finish`, `fit_slope` and field helpers |
 | `linear`      | complex arithmetic, plasma dispersion function `Z`, parallel kinetic dispersion `parallel_D`, root finders (`solve`, `parallel_root`, `fastest`), `shear_mode` (compressible KH eigenvalue) |
 | `parallel_instability` | `run`: a kinetic instability along B0 in a periodic 1D box, growth and frequency vs `linear` |
 | `shock`       | `rankine_hugoniot`, `precursor_k` (standing whistler), `run`: a quasi-1D piston-driven shock, Rankine-Hugoniot checks from the measured fluxes |

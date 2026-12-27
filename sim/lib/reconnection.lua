@@ -15,7 +15,10 @@ FUNCTIONS
                                       sign, max |dBz|/B0 (dBz = Bz - bz(y'))
    upstream(g, B0, n0, d1, d2)     -> mean |Bx|/B0, n/n0 over |x'| < 1 di, d1 < |y'| < d2
    track(g, sp, o)                 installs the sampling every 1/Wci and returns rec;
-                                      rec.report(o) adds the standard checks
+                                      rec.report(o) adds the standard checks: o.t1, o.rate,
+                                      o.local_rate, o.psi_end = { min, max }, or
+                                      o.previous = { t1, rate, local_rate, psi_end, tol }
+                                      for a comparison with an earlier run (regression)
 
 NOTES
    g holds NX, NY, NZ, h, di, x1 .. z2, Lx, Ly, xm, ym (X line, a node in x
@@ -212,17 +215,24 @@ function P.track(g, sp, o)
       V.info(string.format("psi(0) = %.3f B0 di; psi = 1 at t*Wci = %s; psi(t_end) = %.3f",
          rec.psi[1], t1 and string.format("%.1f", t1) or "never", psi_end))
       V.check_true("no NaN", not rec.nan)
-      V.check_true(string.format("psi reaches 1 B0 di at %g <= t*Wci <= %g", c.t1[1], c.t1[2]),
-         t1 ~= nil and t1 >= c.t1[1] and t1 <= c.t1[2])
       V.info(string.format("peak rate %.3f B0 VA at t*Wci = %.1f; upstream B = %.3f B0, n = %.3f n0",
          pk.rate, pk.t or -1, pk.bu or 0, pk.nu or 0))
-      V.check_true(string.format("peak dpsi/dt = %.3f B0 VA in %g .. %g", pk.rate, c.rate[1], c.rate[2]),
-         pk.rate >= c.rate[1] and pk.rate <= c.rate[2])
       local lr = (pk.bu and pk.bu > 0) and pk.rate/(pk.bu*pk.bu/math.sqrt(pk.nu)) or 0.0
-      V.check_true(string.format("rate / (B_up V_A,up) = %.3f in %g .. %g", lr, c.local_rate[1], c.local_rate[2]),
-         lr >= c.local_rate[1] and lr <= c.local_rate[2])
-      V.check_true(string.format("psi(t_end) = %.2f B0 di in %g .. %g", psi_end, c.psi_end[1], c.psi_end[2]),
-         psi_end >= c.psi_end[1] and psi_end <= c.psi_end[2])
+      local p = c.previous
+      if p then
+         V.check_previous("t*Wci at psi = 1 B0 di", t1 or 0.0, p.t1, p.tol)
+         V.check_previous("peak dpsi/dt, B0 VA", pk.rate, p.rate, p.tol)
+         V.check_previous("rate / (B_up V_A,up)", lr, p.local_rate, p.tol)
+         V.check_previous("psi(t_end), B0 di", psi_end, p.psi_end, p.tol)
+      else
+         local function window(label, v, w)
+            V.check_true(string.format("%s = %.3f in %g .. %g", label, v, w[1], w[2]), v >= w[1] and v <= w[2])
+         end
+         window("t*Wci at psi = 1 B0 di", t1 or math.huge, c.t1)
+         window("peak dpsi/dt, B0 VA", pk.rate, c.rate)
+         window("rate / (B_up V_A,up)", lr, c.local_rate)
+         window("psi(t_end), B0 di", psi_end, c.psi_end)
+      end
       local qtext = string.format("Hall quadrupole at the peak: <-dBz sgn(x') sgn(y')> = %.3f B0, sign right in %.0f %% of the cells",
          pk.q or 0, 100*(pk.good or 0))
       if c.quad then

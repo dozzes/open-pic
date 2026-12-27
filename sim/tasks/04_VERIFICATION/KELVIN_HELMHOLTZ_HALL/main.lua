@@ -35,9 +35,11 @@
    the particle noise is comparable to the seed and the rates scatter by
    ~20 %, enough to hide the asymmetry.
 
-   Checks: the mean rate of the two layers within 7 % of the compressible
-   theory, each layer within 15 %, and the asymmetry
-   gamma(w.B < 0)/gamma(w.B > 0) = 1.15 +- 0.10. Measured (this setup):
+   Checks: the mean rate of the two layers within 4 % of the compressible
+   theory, each layer within 10 %, the w.B < 0 layer grows faster (the sign
+   from FLR-MHD), and, as a regression check, the ratio of the rates is
+   within 5 % of an earlier run (1.15; FLR-MHD gives no value for this
+   profile). Measured (this setup):
    0.02695 (w.B < 0) and 0.02348 (w.B > 0), ratio 1.15, mean 0.99 of the
    theory. With B0 -> -B0 the asymmetry moves to the other layer, as it
    must: lower layer (now w.B > 0) 0.02284, upper (w.B < 0) 0.02657, ratio
@@ -305,8 +307,9 @@ callbacks.on_end(verify.at_last_step(function()
    end
    verify.info(string.format("asymmetry gamma(w.B<0)/gamma(w.B>0) = %.3f; mean rate / compressible theory = %.3f",
                              g[1]/g[2], 0.5*(g[1] + g[2])/g_th))
-   verify.check_close("mean rate of the two layers vs compressible theory", 0.5*(g[1] + g[2]), g_th, 0.07)
-   verify.check_close("w.B < 0 layer rate vs compressible theory", g[1], g_th, 0.15)
-   verify.check_close("w.B > 0 layer rate vs compressible theory", g[2], g_th, 0.15)
-   verify.check("Hall/FLR asymmetry: gamma(w.B<0)/gamma(w.B>0) - 1.15", g[1]/g[2] - 1.15, 0.10)
+   verify.check_close("mean rate of the two layers vs compressible theory", 0.5*(g[1] + g[2]), g_th, 0.04)
+   verify.check_close("w.B < 0 layer rate vs compressible theory", g[1], g_th, 0.10)
+   verify.check_close("w.B > 0 layer rate vs compressible theory", g[2], g_th, 0.10)
+   verify.check_true("Hall/FLR asymmetry: the w.B < 0 layer grows faster", g[1] > g[2])
+   verify.check_previous("gamma(w.B<0)/gamma(w.B>0)", g[1]/g[2], 1.15, 0.05)
 end))

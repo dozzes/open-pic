@@ -1514,7 +1514,7 @@ void simulate(Grid& grid, Particles& particles)
         std::cout << "\nStep " << step << " of " << steps_num << std::endl;
 
         StageTimer step_timer("step");
-        call_lua_function("on_iteration_begin");
+        call_lua_hook("on_iteration_begin");
 
         if (centered)
         {
@@ -1654,7 +1654,7 @@ void simulate(Grid& grid, Particles& particles)
         // --- STEP 11: Final position update (R: n+1/2 -> n+1) ---
         // Move particles to the final position for the current time step
         move_particles_full_time(grid, particles, ParticleGroups::all_particles_name);
-        call_lua_function("on_particles_moved_full_time");
+        call_lua_hook("on_particles_moved_full_time");
 
         // Debug dump of every z-layer (gridz_<k>_<step>.dat) for the first
         // OPIC_RAW_GRID_STEPS steps; off unless the variable is set.
@@ -1667,7 +1667,7 @@ void simulate(Grid& grid, Particles& particles)
             save_raw_grid(grid);
         }
 
-        call_lua_function("on_iteration_end");
+        call_lua_hook("on_iteration_end");
     }
     StageTimer::report();
 }

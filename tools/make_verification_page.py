@@ -140,6 +140,21 @@ CASES = {
                     "by the end of the run it is still orders of magnitude below the tolerance.",
         }],
     },
+    "RESISTIVE_DECAY": {
+        "title": "Resistive decay of a force-free field",
+        "text": "A force-free field B = b(0, sin kx, cos kx) in cold ions at rest. J is parallel to B, so there is "
+                "no force, and the only electric field is η·J. The field decays as exp(−ηc²k²t/4π). η·J is the "
+                "friction between electrons and ions, internal to the plasma: it must not accelerate the ions, "
+                "which would otherwise reach 0.9 VA.",
+        "charts": [{
+            "title": "Field amplitude",
+            "ylabel": "b / B0", "xlabel": "t·Ωci",
+            "series": [
+                {"file": "decay", "x": "t_Wci", "y": "b_B0", "name": "run", "slot": 1},
+                {"file": "decay", "x": "t_Wci", "y": "b_theory", "name": "exact solution", "slot": 1, "style": "dash"},
+            ],
+        }],
+    },
     "ISOTHERMAL_CURL_FREE": {
         "title": "Isothermal electrons: curl E = 0",
         "text": "A density bump n = n0·(1 + 2·exp(−r²/2s²)) at rest, Te = 10 eV, uniform B. The pressure term"
@@ -365,9 +380,9 @@ CASES = {
         "title": "Supercritical quasi-perpendicular shock",
         "text": "A flow driven into a reflecting wall forms a shock with θBn = 85° above the first critical "
                 "Mach number. A part of the incoming ions is reflected at the ramp. Checked: the Rankine–Hugoniot "
-                "relations from the measured fluxes, the magnetic overshoot, reflected ions in front of the "
-                "ramp and a ramp narrower than 2 di. The extent of the foot is an open discrepancy, reported "
-                "but not checked.",
+                "relations from the measured fluxes, and the shock speed, the overshoot, the ramp width and the "
+                "reflected ions against an independent 1D hybrid code (tools/hybrid_shock_1d.py). In both codes "
+                "the ions leave the ramp mostly along y, not specularly, and there is no extended foot.",
         "charts": [
             {
                 "title": "Shock profile",
@@ -437,7 +452,8 @@ CASES = {
         "text": "Two shear layers of opposite vorticity in one run, B0 out of the flow plane. In ideal MHD the "
                 "layers are mirror images; the ion kinetic response (finite Larmor radius) makes the layer "
                 "with ω·B < 0 grow faster. The growth rates are compared with the compressible shear-layer "
-                "eigenproblem, and the ratio of the rates of the two layers is measured directly.",
+                "eigenproblem, and the layer with ω·B < 0 must grow faster; the ratio of the two rates is only "
+                "compared with an earlier run (a regression check).",
         "charts": [{
             "title": "Mode amplitudes of the two layers",
             "ylabel": "amplitude / seed", "xlabel": "t·Ωci", "ylog": True,
@@ -582,9 +598,9 @@ CASES = {
                 "and the density are in antiphase. The parallel ion-cyclotron instability, which outgrows the "
                 "mirror mode at these parameters, needs k along B0 and cannot grow in this box. The growth "
                 "rates of four box modes are compared with the hybrid kinetic linear theory (bi-Maxwellian "
-                "ions, massless electrons, tools/mirror_theory.py); they come out about 10 % above it. The "
-                "protons are a quiet start weighted toward v∥ = 0, where the transit resonance drives the "
-                "mode; the waves reduce the anisotropy.",
+                "ions, massless electrons, tools/mirror_theory.py); they agree within 1 to 10 %. The "
+                "protons are a quiet start on a uniform v∥ grid, which resolves the transit resonance at v∥ = 0 "
+                "that drives the mode; the waves reduce the anisotropy.",
         "charts": [
             {
                 "title": "Growth of the box modes",
@@ -674,9 +690,9 @@ CASES = {
         "title": "GEM reconnection challenge",
         "text": "A Harris current sheet with a background and a small flux perturbation (Birn et al. 2001). "
                 "The reconnected flux, its rate and the Hall quadrupole of the out-of-plane field are "
-                "compared with the published hybrid and PIC results. The massless isothermal electrons give "
-                "no non-ideal electric field at the X line but η·J, so the dissipation there is set by the "
-                "resistivity model (see the case header). A hyper-resistivity E = −η_h∇²J damps the grid-scale "
+                "compared with published Vlasov, PIC and hybrid results. The massless isothermal electrons give "
+                "no non-ideal electric field at the X line but η·J, so the onset time is not "
+                "predicted: the X-line resistivity is chosen to reproduce the kinetic one (see the case header). A hyper-resistivity E = −η_h∇²J damps the grid-scale "
                 "mode along B that the face-averaged Hall term leaves undamped; without it the run blows up.",
         "charts": [
             {
@@ -698,8 +714,8 @@ CASES = {
         "title": "Force-free current sheet reconnection",
         "text": "The GEM box with a force-free sheet: the field rotates across the sheet at constant magnitude "
                 "(Bx = B0·tanh, Bz = B0·sech), the density is uniform and the electrons carry the current along B. "
-                "The sheet first has to stay in equilibrium away from the X line; then the guide field B0 at the "
-                "X line must not stop fast reconnection (Huba 2005; Pritchett & Coroniti 2004).",
+                "The sheet has to stay in equilibrium away from the X line. The reconnection itself is only "
+                "compared with an earlier run of this engine (a regression check).",
         "charts": [
             {
                 "title": "Equilibrium away from the X line",
@@ -784,7 +800,7 @@ CASES = {
     },
 }
 
-ORDER = ["UNIFORM_EQUILIBRIUM", "FIELD_LOOP_DIVB", "GYRATION_EXB", "FLOW_ACROSS_B",
+ORDER = ["UNIFORM_EQUILIBRIUM", "FIELD_LOOP_DIVB", "GYRATION_EXB", "FLOW_ACROSS_B", "RESISTIVE_DECAY",
          "ISOTHERMAL_CURL_FREE", "ION_ACOUSTIC", "ION_LANDAU_DAMPING", "PARALLEL_WAVES", "WAVE_DISPERSION",
          "GRID_ANISOTROPY", "OBLIQUE_WAVES", "CP_ALFVEN_NONLINEAR", "PARAMETRIC_DECAY",
          "EMIC_INSTABILITY", "FIREHOSE_INSTABILITY", "MIRROR_INSTABILITY", "ION_BEAM_INSTABILITY",

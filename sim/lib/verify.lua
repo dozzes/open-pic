@@ -8,6 +8,9 @@ FUNCTIONS
    check(label, value, limit)        passes when |value| <= limit
    check_true(label, cond)           passes when cond is true
    check_close(label, got, want, rel)  passes when |got - want| <= rel*|want|
+   check_previous(label, got, previous, rel)  the same against a result of an earlier
+                                     run of this engine: a regression check, used where
+                                     no theory or independent result exists
    finish()                          prints the report and sets the exit code
 
    max_abs(grid, i1, i2, j1, j2, k1, k2, f)  max of |f(cell)| over a block of cells
@@ -74,6 +77,11 @@ function P.check_close(label, got, want, rel)
    add(ok, string.format("%-44s %.6g vs %.6g (rel. err %.2e, tol %.1e)",
                          label, got, want, err/math.abs(want), rel))
    return ok
+end
+
+-- Regression only: it shows that the result has not changed, not that it is right.
+function P.check_previous(label, got, previous, rel)
+   return P.check_close("[regression] " .. label, got, previous, rel)
 end
 
 function P.info(text)

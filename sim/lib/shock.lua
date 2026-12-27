@@ -44,7 +44,13 @@ NOTES
                        (v_x + V_s < 0) just in front of the ramp, n0 units
       foot             extent of those ions in front of the ramp, against
                        the specular-reflection turning distance
-                       0.68 u1 sin^2(theta)/Wci (Woods 1971; Gosling & Thomsen 1985)
+                       0.68 u1 sin^2(theta)/Wci (Woods 1971; Gosling & Thomsen 1985).
+                       Holds only if the ions really reflect specularly
+      reference        the shock against an independent code
+                       (tools/hybrid_shock_1d.py): V_s, |B| downstream, overshoot,
+                       ramp width, mean shock-frame velocity of the ions moving
+                       upstream within 1 di in front of the ramp, and how far
+                       in front of the ramp they get (> 0.01 n0)
       ramp             ramp width (B2 - B1)/max|dB/dx|, di
       precursor        wavenumber of the standing whistler in front of the
                        ramp (power peak of b_y) against cold Hall-MHD with
@@ -82,6 +88,8 @@ NOTES
    o.tol           relative tolerances { mass, momentum, tangential, efield }
    o.setup(sp)     optional: called after the parameters are set (overrides)
    o.expect        { overshoot = min, reflected = min, foot = rel. tol, ramp = max di,
+                     reference = { V_s, B2, overshoot, ramp, vx, vy = { value, rel. tol },
+                                   reach = max di },
                      precursor = { window = di, tol = rel },
                      backstream = min, upstream_waves = min, upstream = {d1, d2} di }
 ]]
@@ -581,6 +589,15 @@ function P.run(o)
          verify.check_true(string.format("reflected ions %.3f n0 >= %.3f", refl_max, ex.reflected), refl_max >= ex.reflected)
       end
       if ex.foot then verify.check_close("foot extent vs 0.68 u1 sin^2(theta)/Wci", foot, foot_th, ex.foot) end
+      local rf = ex.reference
+      if rf then
+         local got = { V_s = vs, B2 = B2, overshoot = over, ramp = ramp,
+                       vx = refl_v.vx/refl_v.w, vy = refl_v.vy/refl_v.w }
+         for _, key in ipairs({ "V_s", "B2", "overshoot", "ramp", "vx", "vy" }) do
+            verify.check_close(key .. " vs the independent 1D hybrid code", got[key], rf[key][1], rf[key][2])
+         end
+         verify.check("reach of the reflected ions, di", mean(refl_v.xmax), rf.reach)
+      end
       if ex.backstream then
          local bsm = mean(backs)
          verify.check_true(string.format("upstream-moving ions %.4f n0 >= %.4f", bsm, ex.backstream), bsm >= ex.backstream)

@@ -14,34 +14,49 @@
    Reconnected flux: psi = max_x Az - min_x Az along the sheet centre
    (Az = -int By dx), 2 psi0 = 0.2 B0 di at t = 0.
 
-   Reference (Birn et al. 2001, Fig. 1): every model with the Hall term
-   (Hall MHD, hybrid, full PIC) reconnects fast; in the hybrid run psi
-   reaches 1 B0 di at t ~ 15/Wci, grows at up to dpsi/dt ~ 0.3 B0 VA and
-   saturates at ~4.3 B0 di after t ~ 28/Wci; resistive MHD stays below
-   ~0.5 B0 di. Normalised to the field B_up and the Alfven speed V_A,up
-   just upstream of the ion diffusion region the rate is ~0.1 (Shay et al.
-   1999; Cassak et al. 2017).
+   Reference. Every model with the Hall term reconnects fast (Birn et al.
+   2001). Kinetic runs of this setup:
+      Vlasov (Schmitz & Grauer 2006, physics/0608175, Fig. 1):
+         psi = 1 B0 di at t = 17.7/Wci, fastest at t ~ 20/Wci, saturation at
+         ~3.2 B0 di from t ~ 30/Wci;
+      PIC (Pritchett 2001, as cited there): psi = 1 B0 di at 15.7/Wci;
+      hybrid, two sheets in a periodic box (arXiv 1803.07158, Fig. 4):
+         psi = 1 at ~16.5/Wci, peak dpsi/dt ~ 0.25 B0 VA, saturation at
+         3.8 .. 4.0 B0 di (another outer boundary).
+   Normalised to the field B_up and the Alfven speed V_A,up just upstream of
+   the ion diffusion region the rate is ~0.1 .. 0.2 (Shay et al. 1999;
+   Cassak et al. 2017).
 
    Hall quadrupole: the electrons carry the current near the X line
    (u_ez > 0 for Jz < 0) and drag the reconnected field lines along +z, so
    Bz = -Q sign(x') sign(y') with Q > 0 around the X line.
 
    Checks:
-     - psi reaches 1 B0 di between t = 8/Wci and 25/Wci (fast onset);
-     - the peak rate dpsi/dt (over 2/Wci) is 0.2 .. 0.45 B0 VA;
+     - psi reaches 1 B0 di between t = 14/Wci and 19/Wci (the kinetic runs;
+       calibrated, see below);
+     - the peak rate dpsi/dt (over 2/Wci) is 0.19 .. 0.30 B0 VA;
      - the rate normalised with B_up and V_A,up (means over |x'| < 1 di,
-       2 < |y'| < 4 di at the time of the peak) is 0.05 .. 0.3;
-     - psi at t_end = 40/Wci is 2.5 .. 5.5 B0 di (saturation by flux supply);
+       2 < |y'| < 4 di at the time of the peak) is 0.1 .. 0.25;
+     - psi at t_end = 40/Wci is 2.9 .. 3.5 B0 di (saturation, Vlasov 3.2);
      - the quadrupole: <-Bz sign(x') sign(y')> over |x'| < 5 di,
-       0.5 < |y'| < 3 di at the peak is > 0.03 B0, with the right sign in
-       at least 65 % of the cells;
+       0.5 < |y'| < 3 di at the peak is > 0.04 B0, with the right sign in
+       at least 70 % of the cells;
      - no NaN, no lost particles.
 
    Non-ideal terms. With massless electrons Ohm's law breaks the frozen-in
    condition only through eta J, so the X line gets a localized static
    resistivity (reconnection.resistivity: alpha = 0.02 everywhere, a
-   gaussian bump alpha_X = 0.3 over 2 x 1 di at the X line, alpha = 1 in
+   gaussian bump alpha_X = 0.07 over 2 x 1 di at the X line, alpha = 1 in
    the four layers next to each wall).
+
+   What the model predicts. alpha_X stands in for the electron physics and
+   sets the onset, so the onset is not a prediction: alpha_X = 0.07 is
+   chosen to reproduce the kinetic one. The rate and the saturated flux
+   barely depend on it:
+      alpha_X                   0      0.05   0.07   0.1    0.3
+      t*Wci at psi = 1          36.3   18.1   16.4   14.1   9.1
+      peak dpsi/dt (B0 VA)      0.258  0.216  0.214  0.263  0.240
+   with psi(t_end) = 3.1 for alpha_X = 0.05 .. 0.3.
 
    Grid damping. Without it the run blows up at t ~ 12 .. 32/Wci from a
    checkerboard in Bz at the sheet centre in the outflow (x' ~ +-3 .. 6 di,
@@ -54,15 +69,12 @@
    D lap^2 B with D = alpha_h VA h^3) damps the 1D Nyquist mode at
    16 alpha_h VA/h ~ 5 Wci and a k di = 1 mode at ~0.003 Wci.
 
-   Measured (alpha_h = 0.1): psi = 1 B0 di at t = 9.1/Wci, peak dpsi/dt =
-   0.24 B0 VA at t = 13/Wci, upstream B = 0.68 B0 and n = 0.16 n0, so the
-   normalised rate is 0.21; psi saturates at 3.1 B0 di after t ~ 22/Wci;
-   quadrupole 0.064 B0, right sign in 72 % of the cells. alpha_h = 0.05
-   and 0.2 give peak rates 0.24 and 0.21 B0 VA, psi(t_end) 3.17 and 3.03:
-   the result depends little on alpha_h. Against Birn et al. the onset is
-   earlier and the saturated flux lower (3.1 vs ~4.3 B0 di): the static
-   resistive walls and the X-line resistivity remove flux and energy that
-   the reference keeps.
+   Measured: psi = 1 B0 di at t = 16.4/Wci, peak dpsi/dt = 0.214 B0 VA at
+   t = 20/Wci, upstream B = 0.68 B0 and n = 0.15 n0, normalised rate 0.18;
+   psi(40) = 3.09 B0 di; quadrupole 0.056 B0, right sign in 80 % of the
+   cells. The result depends little on alpha_h: at alpha_X = 0.3,
+   alpha_h = 0.05 and 0.2 gave peak rates 0.24 and 0.21 B0 VA and
+   psi(t_end) = 3.17 and 3.03.
 
    Parameters: h = 0.32 di, 82 x 42 x 6 nodes, 27 + 27 particles per cell
    (sheet and background, quiet start), tau = 0.025/Wci, field_substeps =
@@ -147,7 +159,7 @@ pic_parameters.grid_threshold   = GridThreshold.Min_Density
 pic_parameters.dens_cutoff      = 0.05*n0
 pic_parameters.field_substeps   = 8
 pic_parameters.Spitzer_Te_ref   = 0.0
-local ETA = { alpha = 0.02, alpha_x = 0.3, Lx_eta = 2.0, Ly_eta = 1.0, alpha_wall = 1.0, alpha_h = 0.1 }
+local ETA = { alpha = 0.02, alpha_x = 0.07, Lx_eta = 2.0, Ly_eta = 1.0, alpha_wall = 1.0, alpha_h = 0.1 }
 rx.resistivity(g, sp, ETA)
 plasma.set_scales(sp)
 
@@ -166,6 +178,6 @@ callbacks.install()
 local rec = rx.track(g, sp, { B0 = B0, n0 = n0, tau = tau, series = "gem_flux",
                                callbacks = callbacks, verify = verify })
 callbacks.on_end(verify.at_last_step(function()
-   rec.report{ t1 = { 8.0, 25.0 }, rate = { 0.2, 0.45 }, local_rate = { 0.05, 0.3 },
-               psi_end = { 2.5, 5.5 }, quad = 0.03, quad_share = 0.65, parts = parts }
+   rec.report{ t1 = { 14.0, 19.0 }, rate = { 0.19, 0.30 }, local_rate = { 0.1, 0.25 },
+               psi_end = { 2.9, 3.5 }, quad = 0.04, quad_share = 0.7, parts = parts }
 end))

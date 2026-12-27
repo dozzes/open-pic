@@ -230,6 +230,7 @@ Each one checks its own result against theory or a reference solution:
 |------|----------------|
 | `UNIFORM_EQUILIBRIUM` | a uniform plasma at rest stays at rest |
 | `FLOW_ACROSS_B` | a uniform flow across the field stays uniform |
+| `RESISTIVE_DECAY` | resistivity damps the field at the right rate and does not push the ions |
 | `GYRATION_EXB` | gyration and E x B drift of single ions |
 | `FIELD_LOOP_DIVB` | div B stays zero |
 | `ISOTHERMAL_CURL_FREE` | electron pressure creates no magnetic field |
@@ -248,7 +249,7 @@ Each one checks its own result against theory or a reference solution:
 | `MIRROR_INSTABILITY` | the mirror instability |
 | `KELVIN_HELMHOLTZ_HALL` | Kelvin-Helmholtz growth and its Hall asymmetry |
 | `KELVIN_HELMHOLTZ_PAIRING` | merging of two Kelvin-Helmholtz vortices |
-| `SHOCK_QUASI_PERPENDICULAR` | a quasi-perpendicular shock with reflected ions |
+| `SHOCK_QUASI_PERPENDICULAR` | a quasi-perpendicular shock with reflected ions, also against an independent 1D code |
 | `SHOCK_QUASI_PARALLEL` | a quasi-parallel shock and its upstream waves |
 | `SHOCK_WHISTLER_PRECURSOR` | the whistler wave standing ahead of an oblique shock |
 | `GEM_RECONNECTION` | the GEM magnetic reconnection challenge |
@@ -258,6 +259,15 @@ Each one checks its own result against theory or a reference solution:
 | `DIAMAGNETIC_CAVITY_3D` | the size of the magnetic cavity made by an expanding cloud |
 | `WHISTLER_SUBSTEPS` | the stability limit of the field substeps |
 | `LOW_DENSITY_REGION` | field solver stability in rarefied plasma |
+
+Checks marked `[regression]` compare with an earlier run of this engine, where
+no theory or independent result exists: they show that a result has not
+changed, not that it is right.
+
+Known limitation: waves two cells long are not damped by the scheme and can
+grow until the run stops, mostly in thin plasma, at walls and in current
+sheets. Add resistivity (`resistivity`, `wall_resistivity`,
+`hyper_resistivity`), see [sim/README.md](sim/README.md).
 
 ## Tests
 

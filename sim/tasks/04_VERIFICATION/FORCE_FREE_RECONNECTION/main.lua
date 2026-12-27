@@ -35,11 +35,12 @@
        di) the band averages of |B| and n in the sheet (|y'| < lambda) and
        in the lobes (2 <= |y'| <= 4 di) stay within 6 % of B0 and n0 up to
        t = 4/Wci;
-     - psi reaches 1 B0 di between t = 6/Wci and 30/Wci;
-     - the peak dpsi/dt (over 2/Wci) is 0.05 .. 0.45 B0 VA;
-     - the rate normalised with B_up and V_A,up (averaged over |x'| < 1 di,
-       2 di < |y'| < 4 di at the peak) is 0.04 .. 0.2;
-     - psi at t_end = 40/Wci is 2.0 .. 5.5 B0 di;
+     - regression, 8 %: the time when psi = 1 B0 di, the peak dpsi/dt (over
+       2/Wci), the rate normalised with B_up and V_A,up (averaged over
+       |x'| < 1 di, 2 di < |y'| < 4 di at the peak) and psi at t_end =
+       40/Wci against the values of an earlier run. No published run has
+       this setup, and the X-line resistivity sets the rate, so these show
+       that the result has not changed, not that it is right;
      - no NaN, no lost particles.
 
    Measured (h = 0.32 di): balance 0.033 (|B|) and 0.043 (n); psi = 1 at
@@ -48,11 +49,11 @@
    normalised rate of 0.136; psi(40) = 2.52 B0 di; the quadrupole measure is
    0.024 B0 with the GEM sign in 51 % of the cells (no quadrupole, as
    expected with a guide field). With lambda = 0.5 di the rate is 0.09 ..
-   0.10 B0 VA. GEM_RECONNECTION gives a peak of 0.24 B0 VA and a
-   normalised rate of 0.21: the guide field lowers the normalised rate by
-   ~35 %, close to the ~30 % of PIC (Pritchett & Coroniti 2004), while Hall
-   MHD finds none (Huba 2005). (GEM also needs the hyper-resistivity, which
-   barely changes its rate; this case runs without it.) The dissipation at the X line is the localized eta (see
+   0.10 B0 VA. GEM_RECONNECTION, with a smaller X-line resistivity, gives
+   0.21 B0 VA and a normalised rate of 0.18. The guide field lowers the
+   rate, as in PIC (Pritchett & Coroniti 2004), but the two cases differ in
+   the density profile, the sheet thickness and alpha_X, so the size of the
+   drop is not a test. The dissipation at the X line is the localized eta (see
    reconnection.lua), so the rate here is set by the resistivity model, not
    by electron physics.
 
@@ -202,6 +203,6 @@ end)
 callbacks.on_end(verify.at_last_step(function()
    verify.check("force-free balance: band-averaged | <|B|>/B0 - 1 | at x' = +-Lx/4, t <= 4/Wci", worst.dB, 0.06)
    verify.check("uniform density: band-averaged | <n>/n0 - 1 | at x' = +-Lx/4, t <= 4/Wci", worst.dn, 0.06)
-   rec.report{ t1 = { 6.0, 30.0 }, rate = { 0.05, 0.45 }, local_rate = { 0.04, 0.2 },
-               psi_end = { 2.0, 5.5 }, parts = parts }
+   rec.report{ previous = { t1 = 14.5, rate = 0.082, local_rate = 0.136, psi_end = 2.517, tol = 0.08 },
+               parts = parts }
 end))
