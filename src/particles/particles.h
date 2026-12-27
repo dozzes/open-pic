@@ -6,7 +6,6 @@
 
 #include <iosfwd>
 #include <string>
-#include <deque>
 #include <functional>
 #include <set>
 #include <vector>
@@ -71,24 +70,34 @@ std::ostream& operator<<(std::ostream& out, const Particle& p);
 
 class Particles
 {
-    typedef std::deque<Particle, AlignedAllocator<Particle, 64>> ParticlesContainer;
+    // Contiguous: the particle loops stream through it. (The std::deque of
+    // MSVC allocates every element of this size on its own, a cache miss per
+    // particle.) Growing it moves the particles: a reference from at() or
+    // operator[] does not survive add() or resize().
+    typedef std::vector<Particle, AlignedAllocator<Particle, 64>> ParticlesContainer;
 
 public:
     Particles();
 
-    index_t size() const;
+    index_t size() const { return data_.size(); }
     void resize(index_t new_size);
 
-    const Particle& operator[](index_t p) const;
-    Particle& operator[](index_t p);
+    const Particle& operator[](index_t p) const { return data_[p]; }
+    Particle& operator[](index_t p) { return data_[p]; }
 
     const Particle& at(index_t p) const;
     Particle& at(index_t p);
 
     // Turns the particles marked inactive since the last call into free
-    // slots. Call between parallel loops only. Returns the number retired.
+    // slots; nothing is moved or erased in the storage. Costs nothing per
+    // live particle. Call between parallel loops only. Returns the number
+    // retired.
     size_t remove_inactives();
+
+    // Marks the particle as inactive. Called from the parallel loops for the
+    // particle owned by the calling thread.
     void remove_later(index_t p);
+
     bool is_inactive(index_t p) const;
 
     // for using from Lua
@@ -126,4 +135,5 @@ public:
 private:
     ParticlesContainer data_;
     std::vector<index_t> free_; // slots of retired particles, for add()
+    std::vector<index_t> marked_; // particles with inactive == 1, in any order
 };

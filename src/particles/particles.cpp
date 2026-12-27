@@ -16,27 +16,13 @@ Particles::Particles()
 {
 }
 
-index_t Particles::size() const
-{
-    return data_.size();
-}
-
 void Particles::resize(index_t new_size)
 {
     data_.resize(new_size);
-    free_.erase(std::remove_if(free_.begin(), free_.end(),
-                               [new_size](index_t p) { return p >= new_size; }),
-                free_.end());
-}
-
-const Particle& Particles::operator[](index_t p) const
-{
-    return data_[p];
-}
-
-Particle& Particles::operator[](index_t p)
-{
-    return data_[p];
+    for (std::vector<index_t>* list : { &free_, &marked_ })
+        list->erase(std::remove_if(list->begin(), list->end(),
+                                   [new_size](index_t p) { return p >= new_size; }),
+                    list->end());
 }
 
 const Particle& Particles::at(index_t p) const
@@ -52,6 +38,8 @@ Particle& Particles::at(index_t p)
 void Particles::set(index_t i, const Particle& part)
 {
     data_.at(i) = part;
+    if (part.inactive == 1)
+        marked_.push_back(i);
 }
 
 void Particles::set(index_t p,
@@ -100,19 +88,23 @@ void Particles::erase(index_t p)
     data_.erase(data_.begin() + p);
 
     // Indices above p move down by one.
-    free_.erase(std::remove(free_.begin(), free_.end(), p), free_.end());
-    for (index_t& f : free_)
-        if (f > p) --f;
+    for (std::vector<index_t>* list : { &free_, &marked_ })
+    {
+        list->erase(std::remove(list->begin(), list->end(), p), list->end());
+        for (index_t& f : *list)
+            if (f > p) --f;
+    }
 
     MarkerParticles markers;
     markers.remove_idx(p);
 }
 
-// Marks the particle as inactive. Called from the parallel push loop for the
-// particle owned by the calling thread, so no synchronisation is needed.
 void Particles::remove_later(index_t p)
 {
     data_[p].inactive = 1;
+    // Few particles leave in a step: one shared list is enough.
+    #pragma omp critical(particles_marked)
+    marked_.push_back(p);
 }
 
 bool Particles::is_inactive(index_t p) const
@@ -128,27 +120,29 @@ bool Particles::is_inactive(index_t p) const
 // do not follow the particle that later takes the slot.
 size_t Particles::remove_inactives()
 {
-    const size_t first_new = free_.size();
-    const index_t n = data_.size();
-    for (index_t p = 0; p < n; ++p)
-    {
-        if (data_[p].inactive == 1)
-        {
-            data_[p].inactive = 2;
-            free_.push_back(p);
-        }
-    }
+    if (marked_.empty()) return 0;
 
-    const size_t retired = free_.size() - first_new;
-    if (retired != 0)
-    {
-        MarkerParticles markers;
-        markers.forget(std::vector<index_t>(free_.begin() + first_new, free_.end()));
+    // The threads fill the list in any order; sorted, the run repeats.
+    std::sort(marked_.begin(), marked_.end());
 
-        // Fill the lowest slots first: keeps the live particles compact.
-        std::sort(free_.begin(), free_.end(), std::greater<index_t>());
+    // A particle overwritten by set() since it was marked is not retired.
+    std::vector<index_t> retired;
+    for (index_t p : marked_)
+    {
+        if (data_[p].inactive != 1) continue;
+        data_[p].inactive = 2;
+        retired.push_back(p);
     }
-    return retired;
+    marked_.clear();
+
+    MarkerParticles markers;
+    markers.forget(retired);
+
+    // free_ descends, add() takes from its end: the lowest slots are filled
+    // first, which keeps the live particles compact.
+    const auto old_end = free_.insert(free_.end(), retired.rbegin(), retired.rend());
+    std::inplace_merge(free_.begin(), old_end, free_.end(), std::greater<index_t>());
+    return retired.size();
 }
 
 index_t Particles::active_count() const

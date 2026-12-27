@@ -23,7 +23,8 @@ void calc_magnetic_field_half_time(Grid& grid);
 *                                          *
 *******************************************/
 typedef GridContainer<Density> DensityGrid;
-void move_particles_half_time(std::vector<DensityGrid>& density_grids, const Grid& grid, Particles& particles,  const std::string& group_name);
+struct ThreadDeposit; // core/particle_loop.h
+void move_particles_half_time(std::vector<ThreadDeposit>& deposits, const Grid& grid, Particles& particles,  const std::string& group_name);
 
 /************************************************************
 *                                                           *

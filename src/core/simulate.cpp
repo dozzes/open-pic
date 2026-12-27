@@ -3,7 +3,7 @@
 #include "lua/call_lua_function.h"
 #include "particles/particles.h"
 #include "core/heat_solver.h"
-#include "core/check_particle.h"
+#include "core/particle_loop.h"
 #include "particles/particle_groups.h"
 #include "core/gather_scatter.h"
 #include "io/save_grid.h"
@@ -11,6 +11,7 @@
 #include "grid/boundary.h"
 
 #include "lua/use_lua.h"
+#include "util/stage_timer.h"
 
 #include <fmt/core.h>
 #include <omp.h>
@@ -70,132 +71,6 @@ static bool sResistiveOn = false;
 // UP_NP is the ion part of Ohm's law with momentum_conserving_E.
 static DensityGrid sMainDeposit;
 
-// E acting on an ion at r.
-inline void gather_ion_E(const Grid& grid, const DblVector& r, DblVector& E)
-{
-    gather_face(grid, r, &Cell::E, E);
-    if (!sResistiveOn) return;
-    const double inv_h = 1.0 / grid.step();
-    const CicAxisPair wx = cic_axis_pair(r.x, inv_h);
-    const CicAxisPair wy = cic_axis_pair(r.y, inv_h);
-    const CicAxisPair wz = cic_axis_pair(r.z, inv_h);
-    E.x -= cic_sum(sResistiveE, wx.e, wy.f, wz.f, [](const DblVector& v) { return v.x; });
-    E.y -= cic_sum(sResistiveE, wx.f, wy.e, wz.f, [](const DblVector& v) { return v.y; });
-    E.z -= cic_sum(sResistiveE, wx.f, wy.f, wz.e, [](const DblVector& v) { return v.z; });
-}
-
-void push_particle_std(const Grid& grid, Particle& rp)
-{
-    DblVector Bp;
-    gather_edge(grid, rp.r, &Cell::B, Bp);
-
-    DblVector Ep;
-    gather_ion_E(grid, rp.r, Ep);
-
-    const ParticleGroups::ParticleGroup& part_group = ParticleGroups::group_by_id(rp.group_id);
-
-    const double qm = part_group.charge/part_group.mass*Constants::e_mp();
-
-    const double tau_qm = Config::tau()*qm;
-    const double tau_2qmc = 0.5*tau_qm/Constants::c();
-
-    const double a = tau_2qmc*Bp.x;
-    const double b = tau_2qmc*Bp.y;
-    const double c = tau_2qmc*Bp.z;
-
-    const double A = rp.v.x + tau_qm*Ep.x + c*rp.v.y - b*rp.v.z;
-    const double B = rp.v.y + tau_qm*Ep.y + a*rp.v.z - c*rp.v.x;
-    const double C = rp.v.z + tau_qm*Ep.z + b*rp.v.x - a*rp.v.y;
-
-    const double a2 = a*a;
-    const double b2 = b*b;
-    const double c2 = c*c;
-
-    const double D = 1.0/(a2 + b2 + c2 + 1.0);
-
-    const double ab = a*b;
-    const double ac = a*c;
-    const double bc = b*c;
-
-    /*
-    Mathematica solution:
-    x -> (A + a^2 A + a b B + B c - b C + a c C)/(1 + a^2 + b^2 + c^2),
-    y -> (a A b + B + b^2 B - A c + a C + b c C)/(1 + a^2 + b^2 + c^2),
-    z -> (A b - a B + a A c + b B c + C + c^2 C)/(1 + a^2 + b^2 + c^2).
-    */
-
-    rp.v.x = D*(A + a2*A + ab*B + B*c - b*C + ac*C);
-    rp.v.y = D*(ab*A + B + b2*B - A*c + a*C + bc*C);
-    rp.v.z = D*(A*b - a*B + ac*A + bc*B + C + c2*C);
-}
-
-void push_particle_boris(const Grid& grid, Particle& particle)
-{
-    DblVector B;
-    gather_edge(grid, particle.r, &Cell::B, B);
-
-    DblVector E;
-    gather_ion_E(grid, particle.r, E);
-
-    const ParticleGroups::ParticleGroup& part_group = ParticleGroups::group_by_id(particle.group_id);
-
-    const double qm = part_group.charge/part_group.mass*Constants::e_mp();
-    const double tau_2qm = 0.5*Config::tau()*qm;
-    const double tau_2qmc = tau_2qm/Constants::c();
-
-    const DblVector Vm = particle.v + tau_2qm*E;
-    const DblVector V0 = Vm + tau_2qmc*(Vm % B);
-    const double d = 2.0*tau_2qmc/(1.0 + tau_2qmc*tau_2qmc*B.get_sqr_len());
-    const DblVector Vp = Vm + d*(V0 % B);
-
-    particle.v = Vp + tau_2qm*E;
-}
-
-void push_particle(const Grid& grid, Particle& particle)
-{
-    if (Config::particle_push_alg() == Boris)
-        push_particle_boris(grid, particle);
-    else
-        push_particle_std(grid, particle);
-}
-
-// v x B(r) of a particle at its deposit point r, for Density::VB; zero
-// when r is outside the field lattice. A point past a periodic face is
-// taken at its image.
-DblVector particle_vB(const Grid& field, const Particle& particle, DblVector r)
-{
-    const auto& p = Config::parameters();
-    const double h = field.step();
-    const auto wrap = [h](double& x, index_t n, bool periodic) {
-        const double L = (n - 2) * h;
-        if (periodic) { if (x < h) x += L; else if (x >= (n - 1) * h) x -= L; }
-        return x >= 0.5 * h && x < (n - 1) * h;
-    };
-    if (!wrap(r.x, field.size_x(), p.periodic_x) || !wrap(r.y, field.size_y(), p.periodic_y)
-        || !wrap(r.z, field.size_z(), p.periodic_z))
-        return DblVector(0.0, 0.0, 0.0);
-    DblVector B;
-    gather_edge(field, r, &Cell::B, B);
-    return particle.v % B;
-}
-
-// field: the grid whose B goes into Density::VB (momentum_conserving_E);
-// nullptr for the diagnostic deposits of the groups.
-void scatter_particle(const Particle& particle, DensityGrid& grid, const DblVector& dr,
-                      const Grid* field = nullptr)
-{
-    const DblVector vB = (field && Config::parameters().momentum_conserving_E)
-        ? particle_vB(*field, particle, particle.r + dr) : DblVector(0.0, 0.0, 0.0);
-    if (Config::scatter_alg() == PIC::Standard)
-	{
-        scatter_particle_std(particle, grid, dr, vB);
-    }
-    else if (Config::scatter_alg() == PIC::Zigzag)
-	{
-        scatter_particle_zigzag(particle, grid, dr, vB);
-	}
-}
-
 namespace
 {
 
@@ -209,55 +84,39 @@ void log_error(const char* msg)
 
 } // namespace
 
-void move_particles_half_time(vector<DensityGrid>& density_grids, const Grid& grid,
+void move_particles_half_time(std::vector<ThreadDeposit>& deposits, const Grid& grid,
                               Particles& particles, const std::string& group_name)
 {
     print_tm("move_particles_half_time: ", group_name);
+    StageTimer timer("half_move");
     particles.remove_inactives();
 
     const size_t         particles_num = particles.size();
     const int            group_id      = ParticleGroups::get_id_by_name(group_name);
     const bool           move_all      = (group_name == ParticleGroups::all_particles_name);
-    const PIC::CFLSeverity cfl_severity = Config::CFL_severity();
-    const bool walls = particle_walls_on();
+    const bool           absorb        = (Config::CFL_severity() == PIC::Absorb);
+    const ParticleLoop   loop(grid, sResistiveOn ? &sResistiveE : nullptr);
 
     long err_count = 0;
 
-#pragma omp parallel for reduction(+: err_count)
-    for (index_t p = 0; p < particles_num; ++p)
+#pragma omp parallel reduction(+: err_count)
     {
-        try
+        ThreadDeposit& deposit = deposits[omp_get_thread_num()];
+#pragma omp for schedule(static)
+        for (index_t p = 0; p < particles_num; ++p)
         {
-            Particle& particle = particles[p];
-
-            if (move_all || group_id == particle.group_id)
+            try
             {
-                if (is_particle_can_move(particles, p, grid))
+                if (!move_all && group_id != particles[p].group_id) continue;
+                if (!loop.half_step(particles, p, deposit))
                 {
-                    push_particle(grid, particle);
-
-                    DblVector dr = Config::tau_2() * particle.v;
-
-                    if (!check_particle_move(particle, grid, dr))
-                    {
-                        if (cfl_severity == PIC::Absorb)
-                            particles.remove_later(p);  // absorb and continue
-                        else
-                            ++err_count;                // Stop: throw after the loop
-                        continue;
-                    }
-                    if (walls)
-                        apply_particle_walls(particle, dr, grid);
-                    if (is_particle_can_scatter(particles, p, grid, dr))
-                    {
-                        scatter_particle(particle, density_grids[omp_get_thread_num()], dr, &grid);
-                        particle.r += dr;
-                    }
+                    if (absorb) particles.remove_later(p);  // absorb and continue
+                    else        ++err_count;                // Stop: throw after the loop
                 }
             }
+            catch (std::exception& e)  { log_error(e.what()); ++err_count; }
+            catch (...)                { log_error("Unknown exception in move_particles_half_time"); ++err_count; }
         }
-        catch (std::exception& e)  { log_error(e.what()); ++err_count; }
-        catch (...)                { log_error("Unknown exception in move_particles_half_time"); ++err_count; }
     }
 
     if (err_count != 0)
@@ -267,27 +126,18 @@ void move_particles_half_time(vector<DensityGrid>& density_grids, const Grid& gr
 void move_particles_full_time(const Grid& grid, Particles& particles, const std::string& group_name) // step m+1
 {
     print_tm("move_particles_full_time: ", group_name);
+    StageTimer timer("full_move");
 
-    const double tau_2 = Config::tau_2();
     const size_t particles_num = particles.size();
     const int group_id = ParticleGroups::get_id_by_name(group_name);
     const bool move_all = (group_name == ParticleGroups::all_particles_name);
-    const bool walls = particle_walls_on();
+    const ParticleLoop loop(grid, nullptr);
 
-    #pragma omp parallel for
+    #pragma omp parallel for schedule(static)
     for (index_t p = 0; p < particles_num; ++p)
     {
-        Particle& particle = particles[p];
-        if ((move_all || group_id == particle.group_id ) &&
-             is_particle_can_move(particles, p, grid))
-        {
-            particle.r += tau_2*particle.v;
-            if (walls)
-            {
-                DblVector no_shift(0.0, 0.0, 0.0);
-                apply_particle_walls(particle, no_shift, grid);
-            }
-        }
+        if (move_all || group_id == particles[p].group_id)
+            loop.drift(particles, p);
     }
 }
 
@@ -608,7 +458,7 @@ void calc_electric_field(Grid& grid)
     const index_t to_ky = (grid.size_y() - kd);
     const index_t to_kz = (grid.size_z() - kd);
 
-    // eta*J kept apart for the ion push (gather_ion_E); the ion push skips
+    // eta*J kept apart for the ion push (ParticleLoop); the ion push skips
     // it when no cell has resistivity.
     if (sResistiveE.size_x() != grid.size_x() || sResistiveE.size_y() != grid.size_y()
         || sResistiveE.size_z() != grid.size_z() || sResistiveE.step() != grid.step())
@@ -1260,11 +1110,10 @@ void filter_currents(GridT & grid) {
 /**
  * Helper to collect densities from threads into a DensityGrid (for groups)
  */
-void collect_to_density_grid(DensityGrid& target, const std::vector<DensityGrid>& densityGrids)
+void collect_to_density_grid(DensityGrid& target, const std::vector<ThreadDeposit>& deposits)
 {
     print_tm("collect_to_density_grid");
-    target.reset_current();
-    target.add_current(densityGrids);
+    sum_deposits(target, deposits);
     if (any_reflect())
         reflect_fold(target);
     if (any_periodic())
@@ -1278,14 +1127,14 @@ void collect_to_density_grid(DensityGrid& target, const std::vector<DensityGrid>
 /**
  * Helper to collect densities from threads into the main deposit
  */
-void collect_to_main_grid(Grid& target, const std::vector<DensityGrid>& densityGrids)
+void collect_to_main_grid(Grid& target, const std::vector<ThreadDeposit>& deposits)
 {
     print_tm("collect_to_main_grid");
+    StageTimer timer("collect");
     if (sMainDeposit.size_x() != target.size_x() || sMainDeposit.size_y() != target.size_y()
         || sMainDeposit.size_z() != target.size_z() || sMainDeposit.step() != target.step())
         sMainDeposit = DensityGrid(target.size_x(), target.size_y(), target.size_z(), target.step());
-    sMainDeposit.reset_current();
-    sMainDeposit.add_current(densityGrids);
+    sum_deposits(sMainDeposit, deposits);
     if (any_reflect())
         reflect_fold(sMainDeposit);
     if (any_periodic())
@@ -1377,11 +1226,11 @@ calc_electric_field(grid);
 set_boundary_conditions("on_set_boundary_EF");
 
 // 7. Particle push (V: n-1/2 -> n+1/2, R: n -> n+1/2)
-for (auto& dg : sDensity_grids) dg.reset_current();
-move_particles_half_time(sDensity_grids, grid, particles, ParticleGroups::all_particles_name);
+reset_deposits(deposits);
+move_particles_half_time(deposits, grid, particles, ParticleGroups::all_particles_name);
 
 // 8. Accumulate data to the main grid: set grid NP and UP arrays.
-collect_to_main_grid(grid, sDensity_grids);
+collect_to_main_grid(grid, deposits);
 
 // 9: Diagnostic output for specific groups
 
@@ -1462,7 +1311,7 @@ private:
 // The grids and the particles of the save steps; dg_group is the scratch
 // grid of the group deposits.
 void save_step_diagnostics(Grid& grid, const Particles& particles,
-                           vector<DensityGrid>& perThreadDensityGrid, DensityGrid& dg_group)
+                           std::vector<ThreadDeposit>& deposits, DensityGrid& dg_group)
 {
     if (!Config::is_on_save_step()) return;
 
@@ -1473,22 +1322,23 @@ void save_step_diagnostics(Grid& grid, const Particles& particles,
         if (group_name == ParticleGroups::all_particles_name) continue;
 
         // Reset the thread-local buffers for this group
-        for (auto& dg : perThreadDensityGrid) dg.reset_current();
+        { StageTimer timer("reset"); reset_deposits(deposits); }
 
         const int group_id = ParticleGroups::get_id_by_name(group_name);
 
+        const ParticleLoop loop(grid, nullptr);
         const index_t num = particles.size();
-        #pragma omp parallel for
+        #pragma omp parallel for schedule(static)
         for (index_t p = 0; p < num; ++p)
         {
             const Particle& particle = particles[p];
             // dr = 0: a snapshot of the group at the particles' positions.
             if (particle.group_id == group_id && !particle.inactive)
-                scatter_particle(particle, perThreadDensityGrid[omp_get_thread_num()], DblVector(0, 0, 0));
+                loop.scatter_snapshot(particle, deposits[omp_get_thread_num()]);
         }
 
         // Collect the group deposit and finalize its fluid moments
-        collect_to_density_grid(dg_group, perThreadDensityGrid);
+        collect_to_density_grid(dg_group, deposits);
         finalize_group_grid(grid, dg_group, group_name);
         save_grid(grid, dg_group, group_name);
     }
@@ -1540,20 +1390,22 @@ void simulate(Grid& grid, Particles& particles)
     // 0. Scatter NP and UP at t=0
     print_tm("scatter NP and UP at t=0");
 
-    vector<DensityGrid> perThreadDensityGrid(max_threads, DensityGrid(grid.size_x(), grid.size_y(), grid.size_z(), grid.step()));
+    std::vector<ThreadDeposit> deposits(max_threads,
+        ThreadDeposit(DensityGrid(grid.size_x(), grid.size_y(), grid.size_z(), grid.step())));
+    const ParticleLoop initial(grid, nullptr);
     const index_t initial_num = particles.size();
-    #pragma omp parallel for
+    #pragma omp parallel for schedule(static)
     for (index_t p = 0; p < initial_num; ++p)
     {
         // Scatter initial particle positions without displacement.
         // Particles outside the domain or in absorbing cells are retired here.
-        if (is_particle_can_scatter(particles, p, grid, DblVector(0, 0, 0)))
-            scatter_particle(particles[p], perThreadDensityGrid[omp_get_thread_num()], DblVector(0, 0, 0), &grid);
+        if (initial.can_scatter(particles, p, DblVector(0, 0, 0)))
+            initial.scatter_initial(particles[p], deposits[omp_get_thread_num()]);
     }
 
     // Save Step 0 global state
     print_tm("Step 0: Save initial state");
-    collect_to_main_grid(grid, perThreadDensityGrid);
+    collect_to_main_grid(grid, deposits);
     finalize_main_grid(grid);
     save_particles(grid, particles);
     save_grid(grid, grid, ParticleGroups::all_particles_name);
@@ -1567,21 +1419,22 @@ void simulate(Grid& grid, Particles& particles)
         if (group_name == ParticleGroups::all_particles_name) continue;
 
         // Clear thread-local buffers
-        for (auto& dg : perThreadDensityGrid) dg.reset_current();
+        { StageTimer timer("reset"); reset_deposits(deposits); }
 
         const int group_id = ParticleGroups::get_id_by_name(group_name);
 
+        const ParticleLoop loop(grid, nullptr);
         const index_t num = particles.size();
-        #pragma omp parallel for
+        #pragma omp parallel for schedule(static)
         for (index_t p = 0; p < num; ++p)
         {
             const Particle& particle = particles[p];
             if (particle.group_id == group_id && !particle.inactive)
-                scatter_particle(particle, perThreadDensityGrid[omp_get_thread_num()], DblVector(0, 0, 0));
+                loop.scatter_snapshot(particle, deposits[omp_get_thread_num()]);
         }
 
         // Collect and finalize group grid
-        collect_to_density_grid(dg_group, perThreadDensityGrid);
+        collect_to_density_grid(dg_group, deposits);
         finalize_group_grid(grid, dg_group, group_name);
 
         // Save Step 0 group state
@@ -1601,6 +1454,7 @@ void simulate(Grid& grid, Particles& particles)
         Config::set_current_time_step(step);
         std::cout << "\nStep " << step << " of " << steps_num << std::endl;
 
+        StageTimer step_timer("step");
         call_lua_function("on_iteration_begin");
 
         if (centered)
@@ -1631,16 +1485,16 @@ void simulate(Grid& grid, Particles& particles)
             set_boundary_conditions("on_set_boundary_EF");
 
             // --- Push (V: n-1/2 -> n+1/2, R: n -> n+1/2) and deposit (moments n+1/2) ---
-            for (auto& dg : perThreadDensityGrid) dg.reset_current();
-            move_particles_half_time(perThreadDensityGrid, grid, particles, ParticleGroups::all_particles_name);
-            collect_to_main_grid(grid, perThreadDensityGrid);
+            { StageTimer timer("reset"); reset_deposits(deposits); }
+            move_particles_half_time(deposits, grid, particles, ParticleGroups::all_particles_name);
+            collect_to_main_grid(grid, deposits);
             if (step % 10 == 0 && Config::use_filtering())
             {
                 filter_sources(sMainDeposit);
             }
             finalize_main_grid(grid);
 
-            save_step_diagnostics(grid, particles, perThreadDensityGrid, dg_group);
+            save_step_diagnostics(grid, particles, deposits, dg_group);
 
             // --- B: n -> n+1 with the moments of n+1/2 ---
             for (int half = 0; half < 2; ++half)
@@ -1715,12 +1569,12 @@ void simulate(Grid& grid, Particles& particles)
             // --- STEP 7: Particle push and scatter (V: n-1/2 -> n+1/2, R: n -> n+1/2) ---
             // Move particles using E: n+1/2 and B: n+1/2.
             // This fills thread-local buffers (density_grids) with data from all particles.
-            for (auto& dg : perThreadDensityGrid) dg.reset_current();
-            move_particles_half_time(perThreadDensityGrid, grid, particles, ParticleGroups::all_particles_name);
+            { StageTimer timer("reset"); reset_deposits(deposits); }
+            move_particles_half_time(deposits, grid, particles, ParticleGroups::all_particles_name);
 
             // --- STEP 8: Accumulate data to the main grid ---
             // Move data from thread-local buffers to the global grid NP and UP arrays.
-            collect_to_main_grid(grid, perThreadDensityGrid);
+            collect_to_main_grid(grid, deposits);
 
             // Post-process grid after all accumulations and filtering
             if (step % 10 == 0 && Config::use_filtering())
@@ -1730,7 +1584,7 @@ void simulate(Grid& grid, Particles& particles)
             finalize_main_grid(grid);
 
             // --- STEP 9: Diagnostic output ---
-            save_step_diagnostics(grid, particles, perThreadDensityGrid, dg_group);
+            save_step_diagnostics(grid, particles, deposits, dg_group);
 
             // --- STEP 10: Magnetic field corrector (B: n+1/2 -> n+1) ---
             // Update magnetic field to the full time step
@@ -1756,6 +1610,7 @@ void simulate(Grid& grid, Particles& particles)
 
         call_lua_function("on_iteration_end");
     }
+    StageTimer::report();
 }
 
 } // namespace PIC

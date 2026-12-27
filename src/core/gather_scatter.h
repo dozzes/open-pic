@@ -156,10 +156,12 @@ struct CicAxis
 
 inline CicAxis cic_axis(double x, double inv_h, double offset)
 {
-    const double s    = x * inv_h - offset;
-    const double base = std::floor(s);
-    const double frac = s - base;
-    return { static_cast<index_t>(base), { 1.0 - frac, frac } };
+    // floor() by truncation: std::floor costs a call per axis and lattice.
+    const double s = x * inv_h - offset;
+    long long lo = static_cast<long long>(s);
+    if (static_cast<double>(lo) > s) --lo;
+    const double frac = s - static_cast<double>(lo);
+    return { static_cast<index_t>(lo), { 1.0 - frac, frac } };
 }
 
 // Both lattices of one axis.
@@ -174,19 +176,53 @@ inline CicAxisPair cic_axis_pair(double x, double inv_h)
     return { cic_axis(x, inv_h, 0.0), cic_axis(x, inv_h, 0.5) };
 }
 
+// Both lattices of the three axes at a point: shared by all the staggered
+// components gathered there.
+struct CicPoint
+{
+    CicPoint(const DblVector& r, double inv_h)
+    : x(cic_axis_pair(r.x, inv_h)), y(cic_axis_pair(r.y, inv_h)), z(cic_axis_pair(r.z, inv_h)) {}
+
+    CicAxisPair x, y, z;
+};
+
 // Sum of the 2x2x2 stencil of one staggered component.
 template<class GridT, class Get>
 double cic_sum(const GridT& grid, const CicAxis& ax, const CicAxis& ay, const CicAxis& az, Get get)
 {
+    const auto*   n00 = &grid(ax.lo, ay.lo, az.lo);
+    const auto*   n01 = n00 + grid.size_z();
+    const auto*   n10 = n00 + grid.size_y() * grid.size_z();
+    const auto*   n11 = n10 + grid.size_z();
+    const double  w00 = ax.w[0] * ay.w[0], w01 = ax.w[0] * ay.w[1];
+    const double  w10 = ax.w[1] * ay.w[0], w11 = ax.w[1] * ay.w[1];
+
     double sum = 0.0;
-    for (int di = 0; di < 2; ++di)
-    for (int dj = 0; dj < 2; ++dj)
-    {
-        const double wxy = ax.w[di] * ay.w[dj];
-        for (int dk = 0; dk < 2; ++dk)
-            sum += get(grid(ax.lo + di, ay.lo + dj, az.lo + dk)) * wxy * az.w[dk];
-    }
+    sum += get(n00[0]) * w00 * az.w[0];
+    sum += get(n00[1]) * w00 * az.w[1];
+    sum += get(n01[0]) * w01 * az.w[0];
+    sum += get(n01[1]) * w01 * az.w[1];
+    sum += get(n10[0]) * w10 * az.w[0];
+    sum += get(n10[1]) * w10 * az.w[1];
+    sum += get(n11[0]) * w11 * az.w[0];
+    sum += get(n11[1]) * w11 * az.w[1];
     return sum;
+}
+
+// Bx (i+1/2, j, k), By (i, j+1/2, k), Bz (i, j, k+1/2)
+inline void gather_edge(const Grid& grid, const CicPoint& at, CellVectorValue val, DblVector& ret_vec)
+{
+    ret_vec.x = cic_sum(grid, at.x.f, at.y.e, at.z.e, [val](const Cell& c) { return (c.*val).x; });
+    ret_vec.y = cic_sum(grid, at.x.e, at.y.f, at.z.e, [val](const Cell& c) { return (c.*val).y; });
+    ret_vec.z = cic_sum(grid, at.x.e, at.y.e, at.z.f, [val](const Cell& c) { return (c.*val).z; });
+}
+
+// Ex (i, j+1/2, k+1/2), Ey (i+1/2, j, k+1/2), Ez (i+1/2, j+1/2, k)
+inline void gather_face(const Grid& grid, const CicPoint& at, CellVectorValue val, DblVector& ret_vec)
+{
+    ret_vec.x = cic_sum(grid, at.x.e, at.y.f, at.z.f, [val](const Cell& c) { return (c.*val).x; });
+    ret_vec.y = cic_sum(grid, at.x.f, at.y.e, at.z.f, [val](const Cell& c) { return (c.*val).y; });
+    ret_vec.z = cic_sum(grid, at.x.f, at.y.f, at.z.e, [val](const Cell& c) { return (c.*val).z; });
 }
 
 template<class Centering, class GridT>
@@ -232,13 +268,6 @@ double gather_scalar(const GridT& grid, const DblVector& at_point,
 }
 
 typedef GridContainer<Density> DensityGrid;
-
-// vB: v x B at the deposit point r + dr, deposited to Density::VB with the
-// face weights (zero when the caller does not need it).
-void scatter_particle_std(const Particle& particlep, DensityGrid& grid, const DblVector& dr,
-                          const DblVector& vB = DblVector(0.0, 0.0, 0.0));
-void scatter_particle_zigzag(const Particle& particle, DensityGrid& grid, const DblVector& dr,
-                             const DblVector& vB = DblVector(0.0, 0.0, 0.0));
 
 /***************************************************************************
 * Set boundary conditions                                                  *

@@ -202,24 +202,6 @@ public:
         return *this;
     }
 
-    void reset_current()
-    {
-        #pragma omp parallel for
-        for (index_t i = 0; i < data_.size(); ++i)
-        {
-            NodeT& node = data_[i];
-            node.NP = 0.0;
-            node.UP.x = 0.0;
-            node.UP.y = 0.0;
-            node.UP.z = 0.0;
-            if constexpr (NodeT::has_face_density)
-            {
-                node.UP_NP = DblVector(0.0, 0.0, 0.0);
-                node.VB = DblVector(0.0, 0.0, 0.0);
-            }
-        }
-    }
-
     template<class DenstyGridType>
     void add_current(const DenstyGridType& dg)
     {
@@ -238,44 +220,6 @@ public:
             {
                 node.UP_NP += dg_node.UP_NP;
                 node.VB += dg_node.VB;
-            }
-        }
-    }
-
-    template<class DenstyGridType>
-    void add_current(const std::vector<DenstyGridType>& local_grids)
-    {
-        typedef typename DenstyGridType::NodeType DensityNode;
-
-        const size_t num_threads = local_grids.size();
-        const index_t num_cells = data_.size();
-
-        #pragma omp parallel for schedule(static)
-        for (index_t i = 0; i < num_cells; ++i)
-        {
-            // Temporary accumulator for thread results
-            DensityNode thread_sum;
-
-            for (size_t t = 0; t < num_threads; ++t)
-            {
-                // All grids have the same size: no bounds check per cell.
-                const auto& cell = local_grids[t].raw_get_unchecked(i);
-                thread_sum.NP += cell.NP;
-                thread_sum.UP += cell.UP;
-                if constexpr (DensityNode::has_face_density)
-                {
-                    thread_sum.UP_NP += cell.UP_NP;
-                    thread_sum.VB += cell.VB;
-                }
-            }
-
-            // accumulate thread results
-            data_[i].NP += thread_sum.NP;
-            data_[i].UP += thread_sum.UP;
-            if constexpr (NodeT::has_face_density && DensityNode::has_face_density)
-            {
-                data_[i].UP_NP += thread_sum.UP_NP;
-                data_[i].VB += thread_sum.VB;
             }
         }
     }
