@@ -199,10 +199,65 @@ Things to know when you change it:
 - Without `plasma.save_planes`, turning on a plane output writes every plane of
   that direction, which quickly takes gigabytes.
 
-[sim/README.md](sim/README.md) lists the cases, the engine parameters and the
-Lua modules, and gives advice on the time step and resistivity. All parameters
-are in [src/config/config.h](src/config/config.h), and each module in `sim/lib`
-starts with a description of its functions.
+[sim/README.md](sim/README.md) describes the cases in more detail, lists the
+engine parameters and the Lua modules, and gives advice on the time step and
+resistivity. All parameters are in [src/config/config.h](src/config/config.h),
+and each module in `sim/lib` starts with a description of its functions.
+
+## Cases
+
+Simulations, in [sim/tasks](sim/tasks):
+
+| case | what it simulates |
+|------|-------------------|
+| `01_BASELINE/CLOUD_EXPANSION` | a dense plasma cloud expanding into a magnetised background |
+| `01_BASELINE/TWO_SPECIES_EXPANSION` | the same with a cloud of protons and C4+ ions |
+| `02_BG_FLOW/CLOUD_IN_FLOW` | a cloud expanding into a moving magnetised plasma |
+| `02_BG_FLOW/ARTIFICIAL_COMET` | a barium cloud ionised in a plasma flow |
+| `03_DIPOLE/FLOW_ON_DIPOLE` | a plasma flow on a planet with a dipole field |
+| `03_DIPOLE/OPEN_MAGNETOSPHERE` | the same dipole in a southward ambient field |
+| `03_DIPOLE/MOON_IN_WIND` | the wake of an absorbing body without a field of its own |
+| `05_COLLIDING_BEAMS/HEADON` | two dense plasma balls colliding across the field |
+| `06_MAGNETIZED_FLOWS/JET_ACROSS_B` | a dense jet injected across the field |
+| `06_MAGNETIZED_FLOWS/MAGNETIC_NOZZLE` | a plasma ball exploding next to a current loop |
+| `07_SHOCKS/PERPENDICULAR_SHOCK` | a flow driven into a wall, with a shock running back from it |
+| `08_PERIODIC/KELVIN_HELMHOLTZ` | the Kelvin-Helmholtz instability of a shear layer |
+
+Verification cases, in [sim/tasks/04_VERIFICATION](sim/tasks/04_VERIFICATION).
+Each one checks its own result against theory or a reference solution:
+
+| case | what it checks |
+|------|----------------|
+| `UNIFORM_EQUILIBRIUM` | a uniform plasma at rest stays at rest |
+| `FLOW_ACROSS_B` | a uniform flow across the field stays uniform |
+| `GYRATION_EXB` | gyration and E x B drift of single ions |
+| `FIELD_LOOP_DIVB` | div B stays zero |
+| `ISOTHERMAL_CURL_FREE` | electron pressure creates no magnetic field |
+| `PARALLEL_WAVES` | frequencies of waves along the field |
+| `WAVE_DISPERSION` | the same from long to short wavelengths |
+| `OBLIQUE_WAVES` | fast, Alfvén and slow waves at an angle to the field |
+| `GRID_ANISOTROPY` | waves along the grid diagonal match those along an axis |
+| `CP_ALFVEN_NONLINEAR` | a large-amplitude circularly polarised Alfvén wave |
+| `PARAMETRIC_DECAY` | decay of a large-amplitude Alfvén wave |
+| `ION_ACOUSTIC` | the ion-acoustic wave speed |
+| `ION_LANDAU_DAMPING` | Landau damping of an ion-acoustic wave |
+| `ION_BEAM_INSTABILITY` | the resonant ion beam instability |
+| `ION_BEAM_NONRESONANT` | the non-resonant ion beam instability |
+| `EMIC_INSTABILITY` | the ion-cyclotron instability |
+| `FIREHOSE_INSTABILITY` | the parallel firehose instability |
+| `MIRROR_INSTABILITY` | the mirror instability |
+| `KELVIN_HELMHOLTZ_HALL` | Kelvin-Helmholtz growth and its Hall asymmetry |
+| `KELVIN_HELMHOLTZ_PAIRING` | merging of two Kelvin-Helmholtz vortices |
+| `SHOCK_QUASI_PERPENDICULAR` | a quasi-perpendicular shock with reflected ions |
+| `SHOCK_QUASI_PARALLEL` | a quasi-parallel shock and its upstream waves |
+| `SHOCK_WHISTLER_PRECURSOR` | the whistler wave standing ahead of an oblique shock |
+| `GEM_RECONNECTION` | the GEM magnetic reconnection challenge |
+| `FORCE_FREE_RECONNECTION` | reconnection of a force-free current sheet |
+| `ORSZAG_TANG` | the Orszag-Tang vortex |
+| `DECAYING_TURBULENCE` | decaying Alfvénic turbulence |
+| `DIAMAGNETIC_CAVITY_3D` | the size of the magnetic cavity made by an expanding cloud |
+| `WHISTLER_SUBSTEPS` | the stability limit of the field substeps |
+| `LOW_DENSITY_REGION` | field solver stability in rarefied plasma |
 
 ## Tests
 
@@ -241,6 +296,3 @@ a browser.
 ## License
 
 MIT, see [LICENSE](LICENSE).
-
-General information about open-pic can be found on
-[comphys.narod.ru](https://comphys.narod.ru).
