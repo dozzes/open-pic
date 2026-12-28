@@ -102,9 +102,10 @@ local parts = loading.lattice{ group = "flow", dens = n0, d = h/3,
    end) }
 
 -- Time step. A warm plasma excites grid-scale whistlers from its noise
--- (w_max = 4 (di/h)^2 Wci on this grid); explicit Euler in the field
--- solver amplifies them by 1 + (w tau)^2 per step, and the cell resistivity
--- damps a mode of Laplacian symbol s^2 by D s^2 tau (D = alpha VA h).
+-- (w_max = 4 (di/h)^2 Wci on this grid); an explicit Euler step
+-- would amplify them by 1 + (w tau)^2 (the engine takes an RK4 step, the
+-- bound is kept as a margin), and the cell resistivity damps a mode of
+-- Laplacian symbol s^2 by D s^2 tau (D = alpha VA h).
 -- Damped when (w tau)^2 < 2 D s^2 tau for every mode; max w^2/s^2 =
 -- 4/h^2 (di^2 Wci)^2 gives tau Wci < alpha / (2 (di/h)^3). The tau below
 -- keeps the older continuum bound alpha / (6 (di/h)^3) (K^2 = 12/h^2),

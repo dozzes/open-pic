@@ -40,7 +40,8 @@
      - psi at t_end = 40/Wci is 2.9 .. 3.5 B0 di (saturation, Vlasov 3.2);
      - the quadrupole: <-Bz sign(x') sign(y')> over |x'| < 5 di,
        0.5 < |y'| < 3 di at the peak is > 0.04 B0, with the right sign in
-       at least 70 % of the cells;
+       at least 70 % of the cells (Bz averaged over the 2/Wci of the rate:
+       in a single frame the share depends on the random seed, 68 .. 85 %);
      - no NaN, no lost particles.
 
    Non-ideal terms. With massless electrons Ohm's law breaks the frozen-in
@@ -70,12 +71,14 @@
    D lap^2 B with D = alpha_h VA h^3) damps the 1D Nyquist mode at
    16 alpha_h VA/h ~ 5 Wci and a k di = 1 mode at ~0.003 Wci.
 
-   Measured: psi = 1 B0 di at t = 15.4/Wci, peak dpsi/dt = 0.252 B0 VA at
-   t = 18/Wci, upstream B = 0.73 B0 and n = 0.17 n0, normalised rate 0.19;
-   psi(40) = 3.11 B0 di; quadrupole 0.070 B0, right sign in 81 % of the
-   cells. The result depends little on alpha_h: at alpha_X = 0.3 (same
-   earlier scan), alpha_h = 0.05 and 0.2 gave peak rates 0.24 and 0.21 B0 VA and
-   psi(t_end) = 3.17 and 3.03.
+   Measured: psi = 1 B0 di at t = 15.3/Wci, peak dpsi/dt = 0.271 B0 VA,
+   normalised rate 0.20; psi(40) = 3.14 B0 di; quadrupole 0.047 B0, right
+   sign in 81 % of the cells. The onset depends on the random seed of the
+   ions: six other seeds gave psi = 1 at 13.97 .. 14.73/Wci (measured before
+   U x B was smoothed in the ion force), so the lower end of the window has
+   no margin at this alpha_X. The result depends little on alpha_h: at
+   alpha_X = 0.3 (same earlier scan), alpha_h = 0.05 and 0.2 gave peak rates
+   0.24 and 0.21 B0 VA and psi(t_end) = 3.17 and 3.03.
 
    Parameters: h = 0.32 di, 82 x 42 x 6 nodes, 27 + 27 particles per cell
    (sheet and background, quiet start), tau = 0.025/Wci, field_substeps =

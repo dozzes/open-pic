@@ -74,18 +74,28 @@ inline void sum_deposits(DensityGrid& target, const std::vector<ThreadDeposit>& 
                 sum[i].UP    += part[i].UP;
                 sum[i].UP_NP += part[i].UP_NP;
                 sum[i].VB    += part[i].VB;
+                sum[i].JC    += part[i].JC;
                 sum[i].NP    += part[i].NP;
             }
         }
     }
 }
 
+// What the ion push needs besides E (see sPushField in simulate.cpp). On the
+// faces: the ions feel E - off - split (UxB)(r)/c, component by component;
+// split is 1 where off contains the grid's convection field. In the cell
+// centres: B of the v x B force and U x B, gathered with the same weights.
+struct PushField
+{
+    DblVector off, split, B, UxB;
+};
+
 class ParticleLoop
 {
 public:
-    // resistive_E: the part of E that does not act on the ions, or nullptr.
-    ParticleLoop(const Grid& grid, const GridContainer<DblVector>* resistive_E)
-    : grid_(grid), resistive_E_(resistive_E),
+    // push_field: for the loops that push the particles, else nullptr.
+    ParticleLoop(const Grid& grid, const GridContainer<PushField>* push_field)
+    : grid_(grid), push_field_(push_field),
       h_(Config::h()), h_2_(Config::h_2()), inv_h_(1.0 / grid.step()), tau_2_(Config::tau_2()),
       nx_(grid.size_x()), ny_(grid.size_y()), nz_(grid.size_z()),
       boris_(Config::particle_push_alg() == Boris),
@@ -164,10 +174,11 @@ public:
         return true;
     }
 
-    // The initial deposit, of a particle at rest at its position.
+    // The initial deposit, of a particle at rest at its position. Without
+    // Density::VB: the grid has no U yet.
     void scatter_initial(const Particle& particle, ThreadDeposit& deposit) const
     {
-        scatter(particle, deposit, DblVector(0.0, 0.0, 0.0), deposit_vB_);
+        scatter(particle, deposit, DblVector(0.0, 0.0, 0.0), false);
     }
 
     // The diagnostic deposit of a group: without Density::VB.
@@ -260,18 +271,33 @@ private:
     {
         const CicPoint at(particle.r, inv_h_);
         DblVector B, E;
-        gather_edge(grid_, at, &Cell::B, B);
         gather_face(grid_, at, &Cell::E, E);
-        if (resistive_E_ != nullptr)
+        const auto& F = *push_field_;
         {
-            const auto& R = *resistive_E_;
-            E.x -= cic_sum(R, at.x.e, at.y.f, at.z.f, [](const DblVector& v) { return v.x; });
-            E.y -= cic_sum(R, at.x.f, at.y.e, at.z.f, [](const DblVector& v) { return v.y; });
-            E.z -= cic_sum(R, at.x.f, at.y.f, at.z.e, [](const DblVector& v) { return v.z; });
+            DblVector UxB_c;
+            gather_centre(F, at, B, UxB_c);
+            UxB_c *= inv_c_;
+            E.x -= cic_sum(F, at.x.e, at.y.f, at.z.f, [&](const PushField& f) { return f.off.x + f.split.x * UxB_c.x; });
+            E.y -= cic_sum(F, at.x.f, at.y.e, at.z.f, [&](const PushField& f) { return f.off.y + f.split.y * UxB_c.y; });
+            E.z -= cic_sum(F, at.x.f, at.y.f, at.z.e, [&](const PushField& f) { return f.off.z + f.split.z * UxB_c.z; });
         }
         const Species& s = species_[particle.group_id];
         if (boris_) push_boris(s, B, E, particle);
         else        push_direct(s, B, E, particle);
+    }
+
+    static void gather_centre(const GridContainer<PushField>& F, const CicPoint& at, DblVector& B, DblVector& UxB)
+    {
+        B = UxB = DblVector(0.0, 0.0, 0.0);
+        for (int a = 0; a < 2; ++a)
+            for (int b = 0; b < 2; ++b)
+                for (int c = 0; c < 2; ++c)
+                {
+                    const PushField& f = F(at.x.f.lo + a, at.y.f.lo + b, at.z.f.lo + c);
+                    const double w = at.x.f.w[a] * at.y.f.w[b] * at.z.f.w[c];
+                    B += w * f.B;
+                    UxB += w * f.UxB;
+                }
     }
 
     static void push_direct(const Species& s, const DblVector& Bp, const DblVector& Ep, Particle& rp)
@@ -376,10 +402,10 @@ private:
         }
     }
 
-    // NP to the cell centres.
-    static void deposit_NP(ThreadDeposit& d, const Stencil& s, double q)
+    // NP and the momentum JC to the cell centres.
+    static void deposit_centres(ThreadDeposit& d, const Stencil& s, double q, const DblVector& v)
     {
-        deposit(d, s.x.f, s.y.f, s.z.f, q, [](Density& n, double w) { n.NP += w; });
+        deposit(d, s.x.f, s.y.f, s.z.f, q, [&](Density& n, double w) { n.NP += w; n.JC += w * v; });
     }
 
     // add(node, component, w) on the faces of each component:
@@ -392,10 +418,11 @@ private:
         deposit(d, s.x.f, s.y.f, s.z.e, 1.0, [&](Density& n, double w) { add(n, &DblVector::z, w); });
     }
 
-    // v x B(r) of a particle at its deposit point r, for Density::VB; zero
+    // (v x B - U x B)(r) of a particle at its deposit point r, for Density::VB,
+    // both from the cell centres as in the push just done; zero
     // when r is outside the field lattice. A point past a periodic face is
     // taken at its image.
-    DblVector vxB(const Particle& particle, DblVector r) const
+    DblVector relative_vxB(const Particle& particle, DblVector r) const
     {
         const double h = grid_.step();
         const auto wrap = [h](double& x, index_t n, bool periodic) {
@@ -405,9 +432,10 @@ private:
         };
         if (!wrap(r.x, nx_, x_.periodic) || !wrap(r.y, ny_, y_.periodic) || !wrap(r.z, nz_, z_.periodic))
             return DblVector(0.0, 0.0, 0.0);
-        DblVector B;
-        gather_edge(grid_, CicPoint(r, inv_h_), &Cell::B, B);
-        return particle.v % B;
+        const CicPoint at(r, inv_h_);
+        DblVector B, UxB;
+        gather_centre(*push_field_, at, B, UxB);
+        return particle.v % B - UxB;
     }
 
     void scatter(const Particle& particle, ThreadDeposit& d, const DblVector& dr, bool with_vB) const
@@ -417,16 +445,16 @@ private:
         const Stencil s = stencil(r);
         if (!s.centres) return;
 
-        deposit_NP(d, s, q);
+        deposit_centres(d, s, q, particle.v);
         if (zigzag_) deposit_path(particle, d, dr, q);
         if (!s.faces) return;
 
-        // UP with the face charge weight in UP_NP and q v x B in VB, on the
+        // UP with the face charge weight in UP_NP and q (v - U) x B in VB, on the
         // same stencil. The zigzag flux is deposited along the path instead.
         const DblVector qv = q * particle.v;
         if (with_vB)
         {
-            const DblVector qvB = q * vxB(particle, r);
+            const DblVector qvB = q * relative_vxB(particle, r);
             if (zigzag_)
                 deposit_faces(d, s, [&](Density& n, double DblVector::* c, double w)
                     { n.UP_NP.*c += q * w; n.VB.*c += qvB.*c * w; });
@@ -473,7 +501,8 @@ private:
     }
 
     const Grid& grid_;
-    const GridContainer<DblVector>* resistive_E_;
+    const GridContainer<PushField>* push_field_;
+    const double inv_c_ = 1.0 / Constants::c();
     double h_, h_2_, inv_h_, tau_2_;
     index_t nx_, ny_, nz_;
     bool boris_, zigzag_, deposit_vB_, check_move_, walls_;

@@ -26,8 +26,8 @@
    ions trapped in each travelling half, k c_s sqrt(a/2) = 0.14 k c_s,
    stays below gamma) with the stratified velocity set of
    loading.quiet_maxwellian in 16 flux tubes (3456 v_x values). Two field
-   substeps: the warm ions drive transverse noise, and the explicit
-   half-step field update lets the grid whistler grow from it.
+   substeps: the warm ions drive transverse noise, and the grid whistler
+   must not grow from it.
 
    Checks: w from the zero crossings and gamma from the extrema of A(t)
    for t k c_s = 4 .. 11, within 3 % and 8 % of the pole; A(t)/A(0) within
@@ -126,8 +126,8 @@ pic_parameters.save_grid_z_plains = false
 pic_parameters.push_method    = ParticlePushAlg.Boris
 pic_parameters.grid_threshold = GridThreshold.Min_Density
 pic_parameters.dens_cutoff    = 0.05*n0
--- the warm ions drive transverse noise: the explicit half-step field
--- update lets the grid whistler grow from it
+-- the warm ions drive transverse noise, and the grid whistler
+-- must not grow from it
 pic_parameters.field_substeps = 2
 plasma.set_scales(sp)
 

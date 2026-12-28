@@ -24,7 +24,7 @@
    w_d the root of w^2 + s (k_d^2 - eps) w - k_d^2 = 0, eps = 1 - S^2.
 
    The wave is parametrically (decay) unstable: density waves and the
-   sidebands grow from round-off with gamma ~ 0.45 Wci at this amplitude
+   sidebands grow from round-off with gamma ~ 0.27 Wci at this amplitude
    but stay below 1e-4 by t_end (04_VERIFICATION/PARAMETRIC_DECAY tests
    that instability).
 

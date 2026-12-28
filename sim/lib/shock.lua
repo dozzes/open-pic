@@ -91,7 +91,8 @@ NOTES
                    momentum_conserving_E) at every step. Without it the 4 x 4 row
                    carries waves along B that a 1D code has not: the ripple of B
                    behind the shock is ~0.4 B0 and the ions gain a parallel temperature
-   o.tol           relative tolerances { mass, momentum, tangential, efield }
+   o.tol           relative tolerances { mass, momentum, tangential, efield },
+                   inflow (density and E_y just behind the inflow plane, default 0.02)
    o.setup(sp)     optional: called after the parameters are set (overrides)
    o.expect        { overshoot = min, reflected = min, foot = rel. tol, ramp = max di,
                      reference = { V_s, B2, overshoot, ramp, vx, vy = { value, rel. tol },
@@ -316,6 +317,8 @@ function P.run(o)
    local track_t, track_x = {}, {}
    local refl_v = { w = 0.0, vx = 0.0, vy = 0.0, vz = 0.0, xmax = {} }
    local D = {}            -- downstream window means, one table per sample
+   local In = { n = 0.0, bz = 0.0, ey = 0.0, cnt = 0 }   -- the flow behind the inflow plane
+   local i_in = math.max(4, math.ceil(5.0/o.h))
    local peaks, grads, waves, backs = {}, {}, {}, {}
    local rel_nr, rel_b, rel_cnt = {}, {}, 0
    for m = -NU, ND do rel_nr[m], rel_b[m] = 0.0, 0.0 end
@@ -453,6 +456,10 @@ function P.run(o)
          s_track.add(t, dist)
       end
       if t < t_avg then return end
+
+      for i = 2, i_in do
+         In.n, In.bz, In.ey, In.cnt = In.n + n[i], In.bz + bz[i], In.ey + ey[i], In.cnt + 1
+      end
 
       -- downstream window
       local a, b = i_sh + i_down, i_wall - i_wgap
@@ -597,6 +604,8 @@ function P.run(o)
             r_g2, u1_g2 - o.U))
       end
       local tol = o.tol or {}
+      verify.check_close("inflow density n/n0 (first 5 di)", In.n/In.cnt, 1.0, tol.inflow or 0.02)
+      verify.check_close("inflow E_y (first 5 di)", In.ey/In.cnt, o.U*sth, tol.inflow or 0.02)
       verify.check_close("RH mass flux n(u_x + V_s)", Fm2, Fm1, tol.mass or 0.05)
       verify.check_close("RH normal momentum flux", Fxx2, Fxx1, tol.momentum or 0.05)
       verify.check("RH tangential momentum flux (z) / normal", (Fxz2 - Fxz1)/Fxx1, tol.tangential or 0.05)

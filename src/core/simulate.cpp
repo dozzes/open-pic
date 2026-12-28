@@ -24,59 +24,169 @@
 
 namespace PIC {
 
-// Faraday's Law predictor step: B(n) -> B(n+1/2)
-//   dB/dt = -c * curl(E),  discretised as  B -= c*tau/2/h * curl(E)
+// The part of E on the faces that does not act on the ions through E, from
+// calc_electric_field, and the share of faces where the ion push takes the
+// convection force from the particle side (see PushField). Two pieces:
 //
-// B components live on grid edges (Yee stencil); E components on faces.
-// ctau_2h = c * tau/2 / h absorbs all scalar prefactors.
-void calc_magnetic_field_half_time(Grid& grid)
+// eta*J. Faraday's law takes the whole E (magnetic diffusion); the friction
+// eta*n*e*J is an exchange between the ions and the electrons and cancels in
+// their sum. Pushing the ions by the whole E gave the plasma a net force
+// n e eta J (in a perpendicular shock ramp it drove the downstream along y
+// without bound, the energy growing as t^2).
+//
+// The convection field -(Ui x B)/c. It must cancel v x B/c of the ions that
+// move with the plasma. On the grid it is averaged over other nodes than the
+// B gathered to the ion, so a ripple dB of the field in a plasma drifting with
+// V left a force ~ (q/c) V dB (k h)^2/8: the scheme depended on the frame, and
+// a cold plasma drifting across B was unstable (~0.18 Wci at V = 4 VA). The
+// push takes both v x B and -(U x B) from one set of nodes, the cell centres,
+// with the same weights W: the force q (v x sum W B - sum W (U x B))/c is zero
+// for a uniform drift whatever B is. U on a node is the mean velocity deposited
+// there with the weights W themselves, so the force does no work and adds no
+// momentum in the sum over the ions (up to the time shift between the deposit
+// and the push). (U and B gathered to
+// the ion from their own nodes and multiplied there do work: the plasma gained
+// a third of the energy of the waves in EMIC_INSTABILITY.)
+static GridContainer<PushField> sPushField;
+
+// The raw particle deposit of the last step (collect_to_main_grid). Its VB /
+// UP_NP is the mean (v - U) x B force of momentum_conserving_E.
+static DensityGrid sMainDeposit;
+
+// The ion velocity in the cell centres at the time of the push, JC / NP of the
+// deposit (update_centre_velocity).
+static GridContainer<DblVector> sCentreU;
+
+// sCentreU from the deposit in hand, of n-1/2; extrapolated to n with the one
+// before it when the grid's moments are (see IonMomentHistory). A cell without a
+// deposit takes the mean of its faces, which the boundary conditions fill: an ion
+// that comes in through an open side must not meet U = 0 there. Called while the
+// grid still holds the moments of n-1/2.
+static void update_centre_velocity(const Grid& grid, bool extrapolate)
 {
-    print_tm("calc_magnetic_field_half_time");
-    StageTimer timer("B");
-
-    const double  ctau_2h = Config::ctau_2h();
-    const index_t kd      = 1;
-    const index_t to_kx   = grid.size_x() - kd;
-    const index_t to_ky   = grid.size_y() - kd;
-    const index_t to_kz   = grid.size_z() - kd;
-
-    parallel_rows(kd, to_kx, kd, to_ky, kd, to_kz,
-        [&](index_t kx, index_t ky, index_t z_begin, index_t z_end)
+    static std::vector<DblVector> last;   // JC / NP of the deposit before
+    const DensityGrid& d = sMainDeposit;
+    const index_t n = d.raw_size();
+    if (sCentreU.size_x() != d.size_x() || sCentreU.size_y() != d.size_y()
+        || sCentreU.size_z() != d.size_z() || sCentreU.step() != d.step())
+        sCentreU = GridContainer<DblVector>(d.size_x(), d.size_y(), d.size_z(), d.step());
+    if (last.size() != n) { last.assign(n, DblVector(0.0, 0.0, 0.0)); extrapolate = false; }
+    const index_t nx = d.size_x(), ny = d.size_y(), nz = d.size_z();
+#pragma omp parallel for
+    for (index_t x = 0; x < nx; ++x)
+    for (index_t y = 0; y < ny; ++y)
+    for (index_t z = 0; z < nz; ++z)
     {
-        Cell* const c = &grid(kx, ky, 0);
-        const Cell* const xm = &grid(kx - 1, ky, 0);
-        const Cell* const ym = &grid(kx, ky - 1, 0);
-        for (index_t kz = z_begin; kz < z_end; ++kz)
+        const Density& node = d(x, y, z);
+        const DblVector U = node.NP > 0.0 ? (1.0 / node.NP) * node.JC
+            : 0.5 * DblVector(grid(x, y, z).UP.x + grid(std::min(x + 1, nx - 1), y, z).UP.x,
+                              grid(x, y, z).UP.y + grid(x, std::min(y + 1, ny - 1), z).UP.y,
+                              grid(x, y, z).UP.z + grid(x, y, std::min(z + 1, nz - 1)).UP.z);
+        DblVector& U_last = last[(x * ny + y) * nz + z];
+        sCentreU(x, y, z) = extrapolate ? 1.5*U - 0.5*U_last : U;
+        U_last = U;
+    }
+}
+
+// The four nodes round the middle of the interval (i, i+1) of an axis with the
+// weights of cubic interpolation; next to the end of the grid, the two nearest
+// nodes. Two everywhere would smooth B by cos(k h/2) once more on its way to
+// the ions.
+struct MidStencil
+{
+    index_t i[4];
+    double w[4];
+    MidStencil(index_t at, index_t n, bool periodic)
+    {
+        const bool wide = at >= 1 && (at + 2 < n || (periodic && at + 1 < n));
+        i[0] = wide ? at - 1 : at;
+        i[1] = at;
+        i[2] = std::min(at + 1, n - 1);
+        i[3] = !wide ? i[2] : (at + 2 < n ? at + 2 : at + 2 - (n - 2));
+        w[0] = w[3] = wide ? -0.0625 : 0.0;
+        w[1] = w[2] = wide ? 0.5625 : 0.5;
+    }
+};
+
+// U x B in the cell centres takes U smoothed along the two axes across each
+// component of B, by (1/8) sum over the neighbours of (n_link / n)(U' - U), n_link =
+// min(n, n'). Ohm's law averages U and J between neighbours, which damps a wave
+// along the diagonal by cos(k h/2); without the same factor here (to h^2) the
+// oblique L waves ran slow. B of a link is the mean of its two cells, so the sum
+// of n U . (U x B) stays zero (no work), and a uniform drift still cancels v x B.
+// No link to a cell without ions, a solid cell or beyond a non-periodic side.
+static void add_link_UxB(const Grid& grid)
+{
+    const DensityGrid& d = sMainDeposit;
+    const index_t nx = grid.size_x(), ny = grid.size_y(), nz = grid.size_z();
+    if (d.size_x() != nx || d.size_y() != ny || d.size_z() != nz) return;
+    const std::ptrdiff_t dx = std::ptrdiff_t(ny) * nz, dy = nz, dz = 1;
+    const auto& p = Config::parameters();
+    parallel_rows(1, nx - 1, 1, ny - 1, 1, nz - 1,
+        [&](index_t x, index_t y, index_t z_begin, index_t z_end)
+    {
+        const bool x_lo = x > 1 || p.periodic_x, x_hi = x + 2 < nx || p.periodic_x;
+        const bool y_lo = y > 1 || p.periodic_y, y_hi = y + 2 < ny || p.periodic_y;
+        for (index_t z = z_begin; z < z_end; ++z)
         {
-            Cell& cell = c[kz];
-
-            // Bx at Edge X (i+1/2, j, k)
-            cell.B.x -= ctau_2h * ((cell.E.z - ym[kz].E.z)
-                                  - (cell.E.y - c[kz - 1].E.y));
-
-            // By at Edge Y (i, j+1/2, k)
-            cell.B.y -= ctau_2h * ((cell.E.x - c[kz - 1].E.x)
-                                  - (cell.E.z - xm[kz].E.z));
-
-            // Bz at Edge Z (i, j, k+1/2)
-            cell.B.z -= ctau_2h * ((cell.E.y - xm[kz].E.y)
-                                  - (cell.E.x - ym[kz].E.x));
+            const Cell* const c = &grid(x, y, z);
+            const Density* const n = &d(x, y, z);
+            const DblVector* const U = &sCentreU(x, y, z);
+            PushField* const f = &sPushField(x, y, z);
+            if (n->NP <= 0.0 || c->solid()) continue;
+            DblVector sum(0.0, 0.0, 0.0);
+            const auto link = [&](bool open, std::ptrdiff_t o, double DblVector::* axis)
+            {
+                if (!open || n[o].NP <= 0.0 || c[o].solid()) return;
+                DblVector B = 0.5 * (f->B + f[o].B);
+                B.*axis = 0.0;
+                sum += std::min(n->NP, n[o].NP) * ((U[o] - *U) % B);
+            };
+            link(x_lo, -dx, &DblVector::x);
+            link(x_hi,  dx, &DblVector::x);
+            link(y_lo, -dy, &DblVector::y);
+            link(y_hi,  dy, &DblVector::y);
+            link(z > 1 || p.periodic_z, -dz, &DblVector::z);
+            link(z + 2 < nz || p.periodic_z, dz, &DblVector::z);
+            f->UxB += (0.125 / n->NP) * sum;
         }
     });
 }
 
-// The resistive part eta*J of E on the faces, from calc_electric_field.
-// Faraday's law takes the whole E (magnetic diffusion); the ions are pushed
-// by E - eta*J. The friction eta*n*e*J is an exchange between the ions and
-// the electrons and cancels in their sum; pushing the ions by the whole E
-// gave the plasma a net force n e eta J (in a perpendicular shock ramp it
-// drove the downstream along y without bound, the energy growing as t^2).
-static GridContainer<DblVector> sResistiveE;
-static bool sResistiveOn = false;
-
-// The raw particle deposit of the last step (collect_to_main_grid). Its VB /
-// UP_NP is the ion part of Ohm's law with momentum_conserving_E.
-static DensityGrid sMainDeposit;
+// B and U x B in the cell centres.
+static void fill_push_centres(const Grid& grid)
+{
+    const index_t nx = grid.size_x(), ny = grid.size_y(), nz = grid.size_z();
+    const auto& p = Config::parameters();
+    parallel_rows(0, nx, 0, ny, 0, nz,
+        [&](index_t x, index_t y, index_t z_begin, index_t z_end)
+    {
+        const MidStencil X(x, nx, p.periodic_x), Y(y, ny, p.periodic_y);
+        const Cell *cx[4], *cy[4], *cxy[4][4];
+        for (int a = 0; a < 4; ++a)
+        {
+            cx[a] = &grid(X.i[a], y, 0);
+            cy[a] = &grid(x, Y.i[a], 0);
+            for (int b = 0; b < 4; ++b) cxy[a][b] = &grid(X.i[a], Y.i[b], 0);
+        }
+        const DblVector* const U = &sCentreU(x, y, 0);
+        PushField* const f = &sPushField(x, y, 0);
+        for (index_t z = z_begin; z < z_end; ++z)
+        {
+            const MidStencil Z(z, nz, p.periodic_z);
+            DblVector B(0.0, 0.0, 0.0);
+            for (int a = 0; a < 4; ++a)
+            for (int b = 0; b < 4; ++b)
+            {
+                B.x += Y.w[a] * Z.w[b] * cy[a][Z.i[b]].B.x;
+                B.y += X.w[a] * Z.w[b] * cx[a][Z.i[b]].B.y;
+                B.z += X.w[a] * Y.w[b] * cxy[a][b][z].B.z;
+            }
+            f[z].B = B;
+            f[z].UxB = U[z] % B;
+        }
+    });
+}
 
 namespace
 {
@@ -102,7 +212,7 @@ void move_particles_half_time(std::vector<ThreadDeposit>& deposits, const Grid& 
     const int            group_id      = ParticleGroups::get_id_by_name(group_name);
     const bool           move_all      = (group_name == ParticleGroups::all_particles_name);
     const bool           absorb        = (Config::CFL_severity() == PIC::Absorb);
-    const ParticleLoop   loop(grid, sResistiveOn ? &sResistiveE : nullptr);
+    const ParticleLoop   loop(grid, &sPushField);
 
     long err_count = 0;
 
@@ -442,7 +552,7 @@ void apply_electron_thermodynamics(Grid& grid)
 
 // Generalised Ohm's law on the Yee (C-grid) stencil:
 // real plasma; E is set to zero there (hybrid approximation breaks down).
-// for_push: also keep eta*J apart (sResistiveE), for the ion push that follows.
+// for_push: also set sPushField, for the ion push that follows.
 void calc_electric_field(Grid& grid, bool for_push)
 {
     print_tm("calc_electric_field");
@@ -498,12 +608,9 @@ void calc_electric_field(Grid& grid, bool for_push)
     const index_t to_ky = (grid.size_y() - kd);
     const index_t to_kz = (grid.size_z() - kd);
 
-    // eta*J kept apart for the ion push (ParticleLoop); the ion push skips
-    // it when no cell has resistivity.
-    if (sResistiveE.size_x() != grid.size_x() || sResistiveE.size_y() != grid.size_y()
-        || sResistiveE.size_z() != grid.size_z() || sResistiveE.step() != grid.step())
-        sResistiveE = GridContainer<DblVector>(grid.size_x(), grid.size_y(), grid.size_z(), grid.step());
-    std::atomic<bool> any_eta{ false };
+    if (sPushField.size_x() != grid.size_x() || sPushField.size_y() != grid.size_y()
+        || sPushField.size_z() != grid.size_z() || sPushField.step() != grid.step())
+        sPushField = GridContainer<PushField>(grid.size_x(), grid.size_y(), grid.size_z(), grid.step());
 
     // hyper_resistivity: -eta_h lap(J) on each face, from the face currents
     // c/(4 pi) curl B of the same component at the six neighbouring faces.
@@ -553,7 +660,6 @@ void calc_electric_field(Grid& grid, bool for_push)
         }
         if (any_periodic())
             periodic_fill(sFaceJ);
-        any_eta = true;
     }
     const double hyper_k = eta_h * inv_h * inv_h;
     const auto hyper = [&](index_t x, index_t y, index_t z, double DblVector::* c)
@@ -565,15 +671,13 @@ void calc_electric_field(Grid& grid, bool for_push)
                          + sFaceJ(x, y, z + 1).*c + sFaceJ(x, y, z - 1).*c - 6.0 * J0);
     };
 
-    // momentum_conserving_E: the ion part -(Ui x B)/c of -(Ue x B)/c, with
-    // Ue = Ui - J/(e n), is taken from the deposit: VB / UP_NP on a face is
-    // the mean of v x B(r_p) over the ions round it, with the very weights
-    // with which E on that face is gathered back to them. The ions then feel
-    // no net Lorentz force from their own convection field (in a 1D
-    // perpendicular shock, sum q (E_y - v_x B_z / c) = 0 as Jx = 0 demands);
-    // the grid product UP x B leaves a residue wherever u and B both change
-    // over a cell, and the ramp of a shock drove the downstream along y.
-    // The Hall part J x B/(e n c) keeps the edge products below.
+    // momentum_conserving_E: the ions also feel minus the mean of their
+    // (v - U(r)) x B(r), deposited (VB / UP_NP on a face) with the very
+    // weights with which E on that face is gathered back to them. Their
+    // convection forces then sum to zero (in a 1D perpendicular shock
+    // sum q (E_y - v_x B_z / c) = 0 as Jx = 0 demands). Only in the E of the
+    // push: Faraday's law recomputes E without it, since there the noise of
+    // the deposit feeds back on B and makes a drifting cold plasma unstable.
     const DensityGrid& dep = sMainDeposit;
     const bool vb_on = Config::parameters().momentum_conserving_E
         && dep.size_x() == grid.size_x() && dep.size_y() == grid.size_y() && dep.size_z() == grid.size_z();
@@ -632,8 +736,12 @@ void calc_electric_field(Grid& grid, bool for_push)
             return 0.5 * ((Ux0 * a.B.y + Ux1 * xp[k].B.y) - (Uy0 * a.B.x + Uy1 * yp[k].B.x));
         };
 
-        DblVector* const etaJ_row = &sResistiveE(kx, ky, 0);
-        bool row_eta = false;
+        // Cells inside the plasma: next to the density floor or a solid cell
+        // U is not a mean over many ions, and the push keeps the grid E there.
+        const auto inside = [&](index_t x, index_t y, index_t z)
+        {
+            return !grid(x, y, z).solid() && !near_floor(grid, x, y, z, dens_cutoff);
+        };
         for (index_t kz = z_begin; kz < z_end; ++kz)
         {
             Cell& cell = c[kz];
@@ -655,9 +763,6 @@ void calc_electric_field(Grid& grid, bool for_push)
                       - pe_x
                       + etaJ.x
                     : 0.0;
-                if (vb_on && ne_x > dens_cutoff && dep(kx, ky, kz).UP_NP.x > W_min)
-                    cell.E.x += (cross_x(kz, &Cell::UP)
-                                 - dep(kx, ky, kz).VB.x / dep(kx, ky, kz).UP_NP.x) * inv_c;
             }
 
             // --- FACE Y: Ey at (i+1/2, j, k+1/2) ---
@@ -676,9 +781,6 @@ void calc_electric_field(Grid& grid, bool for_push)
                       - pe_y
                       + etaJ.y
                     : 0.0;
-                if (vb_on && ne_y > dens_cutoff && dep(kx, ky, kz).UP_NP.y > W_min)
-                    cell.E.y += (cross_y(kz, &Cell::UP)
-                                 - dep(kx, ky, kz).VB.y / dep(kx, ky, kz).UP_NP.y) * inv_c;
             }
 
             // --- FACE Z: Ez at (i+1/2, j+1/2, k) ---
@@ -697,9 +799,6 @@ void calc_electric_field(Grid& grid, bool for_push)
                       - pe_z
                       + etaJ.z
                     : 0.0;
-                if (vb_on && ne_z > dens_cutoff && dep(kx, ky, kz).UP_NP.z > W_min)
-                    cell.E.z += (cross_z(kz, &Cell::UP)
-                                 - dep(kx, ky, kz).VB.z / dep(kx, ky, kz).UP_NP.z) * inv_c;
             }
 
             // A face of a solid cell (a body, see Cell::solid) is a conductor
@@ -716,15 +815,32 @@ void calc_electric_field(Grid& grid, bool for_push)
                 if (ym[kz].solid()) cell.E.y = etaJ.y = 0.0;
                 if (c[kz - 1].solid()) cell.E.z = etaJ.z = 0.0;
             }
-            if (for_push) etaJ_row[kz] = etaJ;
-            row_eta = row_eta || cell.eta > 0.0;
+            if (!for_push) continue;
+
+            PushField& push = sPushField(kx, ky, kz);
+            push.off = etaJ;
+            push.split = DblVector(0.0, 0.0, 0.0);
+            if (!inside(kx, ky, kz)) continue;
+            const Density* const d = vb_on ? &dep(kx, ky, kz) : nullptr;
+            const auto split = [&](double DblVector::* a, double UxB)
+            {
+                push.split.*a = 1.0;
+                push.off.*a -= UxB * inv_c;
+                if (d != nullptr && d->UP_NP.*a > W_min)
+                    cell.E.*a -= d->VB.*a / d->UP_NP.*a * inv_c;
+            };
+            if (inside(kx - 1, ky, kz)) split(&DblVector::x, cross_x(kz, &Cell::UP));
+            if (inside(kx, ky - 1, kz)) split(&DblVector::y, cross_y(kz, &Cell::UP));
+            if (inside(kx, ky, kz - 1)) split(&DblVector::z, cross_z(kz, &Cell::UP));
         }
-        if (row_eta && !any_eta.load(std::memory_order_relaxed)) any_eta.store(true, std::memory_order_relaxed);
     });
     if (!for_push) return;
-    sResistiveOn = any_eta;
-    if (sResistiveOn && any_periodic())
-        periodic_fill(sResistiveE);
+    fill_push_centres(grid);
+    if (any_periodic())
+        periodic_fill(sPushField);   // B of the ghosts, for the links
+    add_link_UxB(grid);
+    if (any_periodic())
+        periodic_fill(sPushField);
 }
 
 
@@ -771,7 +887,7 @@ static void electric_field_of_B(Grid& grid)
 }
 
 // One RK4 step of Faraday's law dB/dt = -c curl E(B) over dt, E recomputed
-// from B at each stage (field_substeps > 0). The ion moments are held, so
+// from B at each stage. The ion moments are held, so
 // it integrates the field modes the moments do not carry: whistlers, the
 // magnetic diffusion. RK4 damps an oscillation slightly for omega dt < 2.8
 // (|R|^2 = 1 - x^6/72 + x^8/576), where explicit Euler amplifies it by
@@ -817,7 +933,7 @@ static void advance_B_rk4(Grid& grid, double dt)
             for (index_t z = z_begin; z < z_end; ++z)
             {
                 Cell& cell = c[z];
-                // -c curl E on the edges, the stencil of calc_magnetic_field_half_time
+                // -c curl E on the edges (Yee stencil, E on the faces)
                 const DblVector dB(
                     -c_h * ((cell.E.z - ym[z].E.z) - (cell.E.y - c[z - 1].E.y)),
                     -c_h * ((cell.E.x - c[z - 1].E.x) - (cell.E.z - xm[z].E.z)),
@@ -831,18 +947,14 @@ static void advance_B_rk4(Grid& grid, double dt)
     }
 }
 
-// Faraday's law over half a time step (tau/2): the legacy explicit step with
-// the E in the grid, or field_substeps RK4 steps.
+// Faraday's law over half a time step (tau/2): field_substeps RK4 steps, one
+// by default. An explicit Euler step here made every undamped wave grow by
+// 1 + (omega tau)^2 per step, omega with the Doppler shift k V of a drifting
+// plasma: the second cause of the ripple of sPushField.
 static void advance_B_half_step(Grid& grid)
 {
     StageTimer timer("half_B");
-    const int n = Config::parameters().field_substeps;
-    if (n <= 0)
-    {
-        calc_magnetic_field_half_time(grid);
-        set_boundary_conditions("on_set_boundary_MF");
-        return;
-    }
+    const int n = std::max(1, Config::parameters().field_substeps);
     for (int s = 0; s < n; ++s)
         advance_B_rk4(grid, Config::tau_2()/n);
 }
@@ -913,10 +1025,13 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     // alone let the strong field next to a planet dipole blow up in the
     // first steps. Never below dens_cutoff, as for Min_Density.
     //
-    // Both half steps of a time step use the one E computed from B at the
-    // half step, so on the half-step sequence B is advanced by explicit
-    // Euler over tau. For an undamped wave that grows by 1 + (omega tau)^2
-    // per step at any tau; the cell resistivity damps it by D K^2 tau,
+    // By default (field_substeps = 0) the floor is a higher one: the density
+    // above which the cell resistivity damps every grid whistler even in an
+    // explicit Euler step. The RK4 step does not need it, but the coupling to
+    // the ions in the strong field next to a body does: with the RK4 limit
+    // alone the field there ran away within a gyroperiod (OPEN_MAGNETOSPHERE).
+    // In an Euler step over tau an undamped wave grows by 1 + (omega tau)^2;
+    // the cell resistivity damps it by D K^2 tau,
     // D = c^2 eta/(4 pi), by D s^2 tau for a mode of Laplacian symbol s^2.
     // Every grid whistler is damped when omega^2 tau < 2 D s^2; over all
     // modes and directions of B, max omega^2/s^2 = K^2 (c B/(4 pi e n))^2
@@ -928,7 +1043,7 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     // With field_substeps = n > 0 the field takes n RK4 steps of tau/(2n) per
     // half step: stable and slightly damped for omega tau/(2n) < 2.8, so the
     // whistler limit is that one (with the same margin 1.5) and needs no
-    // resistivity.
+    // resistivity. Not for a strong field in thin plasma next to a body.
     const double c = Constants::c();
     const int n_sub = Config::parameters().field_substeps;
     const double alfven_dens   = 1.5*B*B*tau_2*tau_2/(4*pi*h*h*mp);
@@ -1027,6 +1142,7 @@ void filter_sources(GridT& grid) {
         std::vector<DblVector> buffer_UP(std::max({ nx, ny, nz }));
         std::vector<DblVector> buffer_W(faces ? std::max({ nx, ny, nz }) : 0);
         std::vector<DblVector> buffer_V(faces ? std::max({ nx, ny, nz }) : 0);
+        std::vector<DblVector> buffer_J(faces ? std::max({ nx, ny, nz }) : 0);
         std::vector<double>    buffer_NP(std::max({ nx, ny, nz }));
 
         // --- PHASE 1: Smoothing along X-axis ---
@@ -1040,6 +1156,7 @@ void filter_sources(GridT& grid) {
                     {
                         buffer_W[i] = (grid(i - 1, j, k).UP_NP + grid(i, j, k).UP_NP * 2.0 + grid(i + 1, j, k).UP_NP) * 0.25;
                         buffer_V[i] = (grid(i - 1, j, k).VB + grid(i, j, k).VB * 2.0 + grid(i + 1, j, k).VB) * 0.25;
+                        buffer_J[i] = (grid(i - 1, j, k).JC + grid(i, j, k).JC * 2.0 + grid(i + 1, j, k).JC) * 0.25;
                     }
                 }
                 for (index_t i = 1; i < nx - 1; ++i) {
@@ -1049,6 +1166,7 @@ void filter_sources(GridT& grid) {
                     {
                         grid(i, j, k).UP_NP = buffer_W[i];
                         grid(i, j, k).VB = buffer_V[i];
+                        grid(i, j, k).JC = buffer_J[i];
                     }
                 }
             }
@@ -1065,6 +1183,7 @@ void filter_sources(GridT& grid) {
                     {
                         buffer_W[j] = (grid(i, j - 1, k).UP_NP + grid(i, j, k).UP_NP * 2.0 + grid(i, j + 1, k).UP_NP) * 0.25;
                         buffer_V[j] = (grid(i, j - 1, k).VB + grid(i, j, k).VB * 2.0 + grid(i, j + 1, k).VB) * 0.25;
+                        buffer_J[j] = (grid(i, j - 1, k).JC + grid(i, j, k).JC * 2.0 + grid(i, j + 1, k).JC) * 0.25;
                     }
                 }
                 for (index_t j = 1; j < ny - 1; ++j) {
@@ -1074,6 +1193,7 @@ void filter_sources(GridT& grid) {
                     {
                         grid(i, j, k).UP_NP = buffer_W[j];
                         grid(i, j, k).VB = buffer_V[j];
+                        grid(i, j, k).JC = buffer_J[j];
                     }
                 }
             }
@@ -1090,6 +1210,7 @@ void filter_sources(GridT& grid) {
                     {
                         buffer_W[k] = (grid(i, j, k - 1).UP_NP + grid(i, j, k).UP_NP * 2.0 + grid(i, j, k + 1).UP_NP) * 0.25;
                         buffer_V[k] = (grid(i, j, k - 1).VB + grid(i, j, k).VB * 2.0 + grid(i, j, k + 1).VB) * 0.25;
+                        buffer_J[k] = (grid(i, j, k - 1).JC + grid(i, j, k).JC * 2.0 + grid(i, j, k + 1).JC) * 0.25;
                     }
                 }
                 for (index_t k = 1; k < nz - 1; ++k) {
@@ -1099,6 +1220,7 @@ void filter_sources(GridT& grid) {
                     {
                         grid(i, j, k).UP_NP = buffer_W[k];
                         grid(i, j, k).VB = buffer_V[k];
+                        grid(i, j, k).JC = buffer_J[k];
                     }
                 }
             }
@@ -1261,7 +1383,7 @@ void finalize_group_grid(Grid& grid, DensityGrid& dg_group, const std::string& g
 Simulation cycle
 
 // 1. Magnetic field predictor (B: n -> n+1/2)
-calc_magnetic_field_half_time(grid);
+advance_B_half_step(grid);
 set_boundary_conditions("on_set_boundary_MF");
 
 // 2. Initial resistivity update (eta: n)
@@ -1293,7 +1415,7 @@ collect_to_main_grid(grid, deposits);
 // 9: Diagnostic output for specific groups
 
 // 10: Magnetic field corrector (B: n+1/2 -> n+1)
-   calc_magnetic_field_half_time(grid);
+advance_B_half_step(grid);
 
 // 11: Final position update (R: n+1/2 -> n+1): move particles to the final position for the current time step
 move_particles_full_time(grid, particles, ParticleGroups::all_particles_name);
@@ -1344,6 +1466,7 @@ public:
         np_[1].resize(n);
         up_[1].resize(n);
         const bool ready = (++stored_ >= 3);
+        update_centre_velocity(grid, ready);
         std::vector<double>& np_old = np_[0];
         std::vector<double>& np_new = np_[1];
         std::vector<DblVector>& up_old = up_[0];
@@ -1557,14 +1680,8 @@ void simulate(Grid& grid, Particles& particles)
             save_step_diagnostics(grid, particles, deposits, dg_group);
 
             // --- B: n -> n+1 with the moments of n+1/2 ---
-            for (int half = 0; half < 2; ++half)
-            {
-                // The explicit step uses the E in the grid: recompute it
-                // from the current B and the new moments.
-                if (Config::parameters().field_substeps <= 0)
-                    electric_field_of_B(grid);
-                advance_B_half_step(grid);
-            }
+            advance_B_half_step(grid);
+            advance_B_half_step(grid);
         }
         else
         {
@@ -1622,6 +1739,7 @@ void simulate(Grid& grid, Particles& particles)
 
             // --- STEP 6: Electric field calculation (E: n+1/2)
             // Solve generalized Ohm's law using current magnetic field and electron dynamics
+            update_centre_velocity(grid, false);
             calc_electric_field(grid, true);
             check_finite_fields(grid, "calc_electric_field");
             set_boundary_conditions("on_set_boundary_EF");

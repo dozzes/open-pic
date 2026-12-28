@@ -120,18 +120,16 @@ public:
                                         // undamped) and keeps div B. Explicit: with
                                         // D = c^2 eta_h/(4 pi), D (12/h^2)^2 dt < ~2.8 per
                                         // substep. 0 = off.
-        bool momentum_conserving_E = false; // Ion part of -(Ue x B)/c in Ohm's law from the
-                                            // deposited <v x B(r_p)> (see calc_electric_field);
-                                            // false = the face averages Ui x B. Opt-in: it
-                                            // removes the momentum residue of a 1D shock ramp,
-                                            // but is noisier (no face averaging) and ran away
-                                            // in OPEN_MAGNETOSPHERE (pile-up at the z walls).
-        int field_substeps = 0;  // Faraday's law per half step: 0 = one explicit step with
-                                 // the E of the time step (undamped waves grow by
-                                 // 1 + (omega tau)^2 per step; grid whistlers need the cell
-                                 // resistivity or the Local_CFL density floor); n > 0 =
-                                 // n RK4 substeps, E recomputed from B at each stage with
-                                 // the ion moments held (stable for omega tau/(2n) < 2.8).
+        bool momentum_conserving_E = false; // The ion push also takes off the mean convection
+                                            // force <(v - U) x B> of the ions round each face
+                                            // (see calc_electric_field), so these forces sum to
+                                            // zero: exact transverse momentum in a 1D shock ramp.
+                                            // Opt-in: the deposited mean is noisier.
+        int field_substeps = 0;  // Faraday's law per half step: n > 0 = n RK4 substeps, E
+                                 // recomputed from B at each stage with the ion moments held
+                                 // (stable for omega tau/(2n) < 2.8); 0 = one RK4 step, with
+                                 // the higher density floor of Local_CFL (local_Alfven_CFL):
+                                 // use it near a body with a strong field.
         bool time_centered_push = true;  // Ions pushed with B^n and E^n (ion moments
                                          // extrapolated to n), then B from n to n+1
                                          // with the moments of n+1/2; false = the

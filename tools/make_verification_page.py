@@ -124,8 +124,9 @@ CASES = {
         "text": "A cold uniform plasma moves at V = 4 VA across B. The exact state is the uniform field E = "
                 "−V×B/c, in which the ions move straight. The plasma leaves through x_max (particles are "
                 "retired) and enters through x_min (lattice layers are injected behind the front), so the "
-                "initial load is replaced more than twice during the run. The test covers open-boundary "
-                "bookkeeping: retiring, slot reuse, injection.",
+                "initial load is replaced more than ten times during the run. The test covers open-boundary "
+                "bookkeeping (retiring, slot reuse, injection) and that a cold plasma drifting across B "
+                "stays stable: the deviations must remain at round-off for 100/Ωci.",
         "charts": [{
             "title": "Deviation from the exact drift state",
             "ylabel": "max over interior cells, relative", "xlabel": "t·Ωci", "ylog": True,

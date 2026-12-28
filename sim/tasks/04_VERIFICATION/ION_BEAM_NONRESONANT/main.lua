@@ -17,12 +17,17 @@
    momentum along B0 is conserved (there is no field momentum along B0
    in the hybrid model).
 
-   Checks: gamma and w_r of mode m = 5 vs linear theory (10 %), energy
+   Checks: gamma and w_r of mode m = 5 vs linear theory (5 %), energy
    exchange balanced, the total ion momentum along B0 kept within 1 % of
    the beam momentum, the wave energy saturated at the end (its growth
    rate over the last 8 Wci below 1/4 of the linear one; after the peak,
    at |dB| ~ 2 B0 near t = 32/Wci, it decays), no lost
    particles.
+
+   Grid: h = 0.5 di. w_r is small beside k v_b = 4.9 Wci, so the grid error
+   of the frequency, which goes as h^2, weighs much on it: 10 % of w_r at
+   h = 1 di, 2.7 % at 0.5 di (the time step and the seed amplitude do not
+   matter).
 
    The flux tubes share one velocity set (tubes = false), so the run stays
    strictly 1D: at |dB| ~ 2 B0 the interleaved sets seed grid-scale
@@ -42,8 +47,8 @@ require("parallel_instability").run{
       { group = "core", n = 0.9, v = 0.0,  a = 0.5, A = 1.0, ppc_1d = 6, quiet = true },
       { group = "beam", n = 0.1, v = 10.0, a = 1.0, A = 1.0, ppc_1d = 5, quiet = true },
    },
-   cells = 64, h = 1.0, m = 5, guess = linear.C(0.12, 0.38),
+   cells = 128, h = 0.5, m = 5, guess = linear.C(0.12, 0.38),
    tau = 0.01, t_end = 40.0, substeps = 2,
-   seed_amp = 1.0e-4,
+   seed_amp = 1.0e-4, tol_gamma = 0.05, tol_w = 0.05,
    relax = "saturation", momentum = true, tubes = false,
 }

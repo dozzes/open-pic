@@ -63,7 +63,7 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | FORCE_FREE_RECONNECTION | force-free sheet (Bx = B0 tanh, Bz = B0 sech, uniform n): the equilibrium holds away from the X line, reconnection with the guide field B0 vs an earlier run (regression only) |
 | SHOCK_QUASI_PERPENDICULAR | supercritical shock (theta_Bn = 85°, M_A ~ 5): jumps vs Rankine-Hugoniot, overshoot, reflected ions |
 | SHOCK_1D_REFERENCE | the same shock made one-dimensional: speed, downstream field, overshoot, ramp and reflected ions vs an independent 1D hybrid code (`tools/hybrid_shock_1d.py`) |
-| SHOCK_QUASI_PARALLEL | theta_Bn = 30°, M_A ~ 4.2: jumps, upstream waves driven by the backstreaming ions |
+| SHOCK_QUASI_PARALLEL | theta_Bn = 30°, M_A ~ 3.9: jumps, upstream waves driven by the backstreaming ions |
 | SHOCK_WHISTLER_PRECURSOR | theta_Bn = 45°, M_A ~ 1.9: phase-standing whistler precursor, its wavelength vs the dispersion relation |
 | KELVIN_HELMHOLTZ_HALL | linear KH growth vs the compressible linear theory (Wronskian shooting), both signs of B0 . (curl U): the Hall asymmetry |
 | KELVIN_HELMHOLTZ_PAIRING | two vortices merge (subharmonic): the growth of the k/2 mode and the pairing time |
@@ -134,9 +134,9 @@ Set on `pic_parameters` (see `src/config/config.h` for all of them).
 | `Te_isothermal` | isothermal electrons at this Te (K): E gets -k Te grad(ln n)/e; `plasma.isothermal_electrons` |
 | `periodic_x/y/z` | periodic axis: period (n-2) h, ghost layers copy the opposite interior layer, particles wrap |
 | `reflect_x_low` ... `reflect_z_high` | reflecting (specular) wall on that side; the deposit is folded back at the wall, and the field nodes on the wall plane copy the first node inside (on both sides alike) |
-| `momentum_conserving_E` | off by default. The ion part of -(Ue x B)/c is built from the deposited <v x B(r_p)> instead of face averages, so the ions feel no net force from their own convection field (exact y-momentum in a 1D perpendicular shock). It is noisier, makes the cold-drift grid instability ~1.4x faster and ran away in OPEN_MAGNETOSPHERE; use it for planar problems where the momentum balance is the point (PERPENDICULAR_SHOCK) |
+| `momentum_conserving_E` | off by default. The ion push also takes off the deposited mean <(v - U) x B> of the ions round each face, so the ions feel no net force from their own convection field (exact y-momentum in a 1D perpendicular shock). It is noisier; use it for planar problems where the momentum balance is the point (PERPENDICULAR_SHOCK) |
 | `time_centered_push` | on by default. Ions are pushed with B and E at step n (ion moments extrapolated to n), then B advances to n+1 with the moments of n+1/2. Off: the legacy loop, first order in tau, which damps L waves and drives R waves |
-| `field_substeps` | 0 (default): the legacy explicit B step. n > 0: n RK4 substeps per half step, E recomputed from B at every stage with the ion moments held; stable for w tau/(2n) < 2.8 without resistivity, so a small eta (or none) will do |
+| `field_substeps` | n > 0: n RK4 substeps of Faraday's law per half step, E recomputed from B at every stage with the ion moments held; stable for w tau/(2n) < 2.8 without resistivity, so a small eta (or none) will do. 0 (default): one RK4 step, with a higher density floor of `Local_CFL`; keep it for a strong field in thin plasma next to a body (OPEN_MAGNETOSPHERE runs away with the floor of n > 0) |
 | `grid_threshold`, `cfl_severity`, `dens_cutoff` | vacuum threshold of the field solver (`Local_CFL` raises the density used in rarefied, strongly magnetised cells) |
 
 The electron energy equation is off: Te is zero unless `Te_isothermal` is
@@ -161,9 +161,9 @@ PERPENDICULAR_SHOCK).
 
 ## Notes for new cases
 
-* Time step: `monitor.time_step{sp, h, V, B_max, Te}`. The legacy field step
-  is explicit Euler: grid-scale whistlers grow by 1 + (w tau)^2 per step and
-  need damping: set `pic_parameters.resistivity =
+* Time step: `monitor.time_step{sp, h, V, B_max, Te}`. The default
+  field step is one RK4 step, stable for w tau/2 < 2.8. A cell resistivity
+  damps the grid-scale noise and sets the density floor of `Local_CFL`: set `pic_parameters.resistivity =
   plasma.cell_resistivity(sp, h, 0.25)` (cell magnetic Reynolds number 4)
   in any case with strong compressions, and keep tau under the damped
   whistler limit, tau Wci < alpha/(2 (di/h)^3) for a warm plasma at rest
@@ -194,14 +194,16 @@ PERPENDICULAR_SHOCK).
   damps it at ~5 Wci and leaves the ion scale alone.
 * `GridThreshold.Local_CFL` raises the density used by the field solver in
   rarefied, strongly magnetised cells (cavities, near a dipole) so that the
-  Alfvén and the whistler limits (resistively damped for the legacy step,
-  the RK4 bound with `field_substeps`) hold there.
+  Alfvén and the whistler limits (the RK4 bound with
+  `field_substeps`, the higher resistively damped one without) hold there.
 * A body (`em_field.planet_dipole_imf` marks its cells solid) needs a
   resistive layer round it: `pic_parameters.body_resistivity =
   plasma.cell_resistivity(sp, h, 2.0)` (see 03_DIPOLE/FLOW_ON_DIPOLE).
-* A cold quiet lattice drifting across B is unstable on the grid (growth
-  ~0.03 per step, O(1) after ~1000 steps): give a drifting plasma some
-  temperature, or keep such runs short (see 04_VERIFICATION/FLOW_ACROSS_B).
+* The ion push takes v x B and the convection field -(U x B)/c from the same
+  nodes (cell centres) with the same weights, U being the mean velocity
+  deposited there, smoothed between neighbours as in Ohm's law. The force does not depend on the drift of the plasma and
+  does no work: a cold plasma may drift across B for any time
+  (04_VERIFICATION/FLOW_ACROSS_B).
 * The ion push uses E - eta J: the resistive field is a friction between
   the electrons and the ions and does not accelerate the plasma as a whole.
 * Use `plasma.save_planes` rather than whole-grid saves: a 3D grid dump every

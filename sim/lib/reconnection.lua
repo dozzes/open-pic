@@ -11,8 +11,9 @@ FUNCTIONS
                                       (the 4 layers next to each wall), o.alpha_h (the
                                       hyper-resistivity, D = alpha_h VA h^3; 0 = off)
    flux(g, B0)                     -> psi/(B0 di): max - min of Az along the sheet centre
-   quadrupole(g, B0, bz)           -> <-dBz sign(x') sign(y')>/B0, share of cells with that
-                                      sign, max |dBz|/B0 (dBz = Bz - bz(y'))
+   quadrupole(g, B0, bz, map)      -> <-dBz sign(x') sign(y')>/B0, share of cells with that
+                                      sign, max |dBz|/B0 (dBz = Bz - bz(y')); map[i][j]: a
+                                      z-averaged Bz to use instead of the present one
    upstream(g, B0, n0, d1, d2)     -> mean |Bx|/B0, n/n0 over |x'| < 1 di, d1 < |y'| < d2
    track(g, sp, o)                 installs the sampling every 1/Wci and returns rec;
                                       rec.report(o) adds the standard checks: o.t1, o.rate,
@@ -126,13 +127,13 @@ function P.flux(g, B0)
 end
 
 -- |x'| < 5 di, 0.5 di < |y'| < 3 di
-function P.quadrupole(g, B0, bz)
+function P.quadrupole(g, B0, bz, map)
    local s, m, good, bmax = 0.0, 0, 0, 0.0
    for i = 1, g.NX - 2 do
       local xp = i*g.h - g.xm
       for j = 1, g.NY - 2 do
          local yp = j*g.h - g.ym
-         local d = zavg(g, i, j, bz_of) - (bz and bz(yp) or 0.0)
+         local d = (map and map[i][j] or zavg(g, i, j, bz_of)) - (bz and bz(yp) or 0.0)
          bmax = math.max(bmax, math.abs(d))
          if math.abs(xp) < 5.0*g.di and math.abs(yp) > 0.5*g.di and math.abs(yp) < 3.0*g.di then
             local q = -d*(xp > 0 and 1 or -1)*(yp > 0 and 1 or -1)
@@ -167,7 +168,10 @@ end
    Samples psi every 1/Wci into series_gem_flux.csv (o.series overrides
    the name): t*Wci, psi/(B0 di), dpsi/dt/(B0 VA) (centred over 2/Wci),
    quadrupole/B0, max |dBz|/B0. The peak rate keeps the quadrupole and
-   the upstream state (2 .. 4 di above and below the X line).
+   the upstream state (2 .. 4 di above and below the X line). The quadrupole
+   at the peak is that of Bz averaged over the 2/Wci of the rate (a sample
+   every 0.1/Wci): in a single frame the particle noise alone moves the share
+   of cells with the right sign by +-8 % from one random seed to another.
 ]]
 function P.track(g, sp, o)
    local B0, n0 = o.B0, o.n0
@@ -175,13 +179,36 @@ function P.track(g, sp, o)
       { "t_Wci", "psi_B0di", "rate_B0VA", "quad_B0", "max_dBz_B0" })
    local rec = { t = { 0.0 }, psi = { P.flux(g, B0) }, peak = { rate = -1.0 } }
    local every = math.max(1, math.floor(1.0/(o.tau*sp.Wci) + 0.5))
+   -- sums of Bz over the current 1/Wci and the one before it
+   local function empty() return { n = 0 } end
+   local now, before = empty(), empty()
+   local bz_every = math.max(1, math.floor(0.1/(o.tau*sp.Wci) + 0.5))
+   local function add_bz()
+      for i = 1, g.NX - 2 do
+         local row = now[i] or {}
+         now[i] = row
+         for j = 1, g.NY - 2 do row[j] = (row[j] or 0.0) + zavg(g, i, j, bz_of) end
+      end
+      now.n = now.n + 1
+   end
+   local function mean_bz()
+      local map, n = {}, now.n + before.n
+      for i = 1, g.NX - 2 do
+         map[i] = {}
+         for j = 1, g.NY - 2 do
+            map[i][j] = (now[i][j] + (before[i] and before[i][j] or 0.0))/n
+         end
+      end
+      return map
+   end
    o.callbacks.on_end(function()
       local n = pic_parameters.current_time_step
+      if n % bz_every == 0 or n % every == 0 then add_bz() end
       if n % every ~= 0 then return end
       local t = n*o.tau*sp.Wci
       local p = P.flux(g, B0)
       table.insert(rec.t, t); table.insert(rec.psi, p)
-      local q, good, bmax = P.quadrupole(g, B0, o.bz)
+      local q, _, bmax = P.quadrupole(g, B0, o.bz)
       local m = #rec.t
       local rate = 0.0
       if m >= 3 then rate = (rec.psi[m] - rec.psi[m - 2])/(rec.t[m] - rec.t[m - 2]) end
@@ -189,8 +216,10 @@ function P.track(g, sp, o)
       if p ~= p then rec.nan = true end
       if rate > rec.peak.rate then
          local bu, nu = P.upstream(g, B0, n0, 2.0*g.di, 4.0*g.di)
-         rec.peak = { rate = rate, t = rec.t[m - 1], q = q, good = good, bu = bu, nu = nu }
+         local qm, good = P.quadrupole(g, B0, o.bz, mean_bz())
+         rec.peak = { rate = rate, t = rec.t[m - 1], q = qm, good = good, bu = bu, nu = nu }
       end
+      before, now = now, empty()
    end)
 
    -- time at which psi first reaches the level v (linear interpolation)
@@ -233,7 +262,7 @@ function P.track(g, sp, o)
          window("rate / (B_up V_A,up)", lr, c.local_rate)
          window("psi(t_end), B0 di", psi_end, c.psi_end)
       end
-      local qtext = string.format("Hall quadrupole at the peak: <-dBz sgn(x') sgn(y')> = %.3f B0, sign right in %.0f %% of the cells",
+      local qtext = string.format("Hall quadrupole at the peak (mean over 2/Wci): <-dBz sgn(x') sgn(y')> = %.3f B0, sign right in %.0f %% of the cells",
          pk.q or 0, 100*(pk.good or 0))
       if c.quad then
          V.check_true(qtext .. string.format(" (> %g B0, >= %.0f %%)", c.quad, 100*c.quad_share),

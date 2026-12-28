@@ -160,8 +160,9 @@ auto& at_axis(GridT& g, int ax, index_t m, index_t a, index_t b)
 // the tangential UP) of the ghost cell go to `in`; the normal momentum of
 // the image cancels the real one on the wall face, whose weight doubles;
 // a low-side ghost face (node 0) is the image of face 2. VB (the deposited
-// v x B) is folded like the weight UP_NP, so that VB / UP_NP stays the mean
-// over the real particles.
+// (v - U) x B) is folded like the weight UP_NP, so that VB / UP_NP stays the mean
+// over the real particles. JC lives in the cell centres like NP; its normal
+// component changes sign in the image.
 template <class DensityGridT>
 void fold_wall(DensityGridT& g, int ax, index_t w, index_t in, index_t gh, bool low)
 {
@@ -176,6 +177,7 @@ void fold_wall(DensityGridT& g, int ax, index_t w, index_t in, index_t gh, bool 
         I.NP += G.NP;
         for (int c = 0; c < 3; ++c)
         {
+            comp(I.JC, c) += c == ax ? -comp(G.JC, c) : comp(G.JC, c);
             if (c == ax) continue;
             comp(I.UP, c) += comp(G.UP, c);
             comp(I.UP_NP, c) += comp(G.UP_NP, c);
@@ -196,6 +198,7 @@ void fold_wall(DensityGridT& g, int ax, index_t w, index_t in, index_t gh, bool 
         G.NP = I.NP;
         for (int c = 0; c < 3; ++c)
         {
+            comp(G.JC, c) = c == ax ? -comp(I.JC, c) : comp(I.JC, c);
             if (c == ax) continue;
             comp(G.UP, c) = comp(I.UP, c);
             comp(G.UP_NP, c) = comp(I.UP_NP, c);

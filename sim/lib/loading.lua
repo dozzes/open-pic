@@ -9,6 +9,7 @@ FUNCTIONS
    ellipsoid(a, b, c, cx, cy, cz)       -> keep-predicate for an ellipsoid
    radial_velocity(V, R, cx, cy, cz)    -> velocity function of a self-similar expansion V*r/R
    inflow_x{...}                        -> injector of a flow entering through the x = x_min plane
+   uniform(seed)                        -> generator of uniform deviates in (0, 1), own seed
    gaussian(seed)                       -> generator of normal deviates (Box-Muller, own seed)
    quiet_maxwellian(h, n, s, drift, seed, tubes, focus) -> velocity function: the same
                                            stratified set of n^3 velocities in every cell of
@@ -127,7 +128,12 @@ end
    o.v                     optional velocity function(x, y, z) -> vx, vy, vz
                            of the injected particles (a warm flow, e.g.
                            maxwellian(vth, seed, DblVector(vx, 0, 0))); the
-                           layers still enter at the mean speed vx
+                           layers still enter at the mean speed vx. Ions cross
+                           the plane at the rate v_x f(v), so the velocities
+                           are drawn from v_x f(v) (v_x > 0), not from f(v):
+                           with f(v) the flow would enter with the density
+                           dens*(1 + vth^2/vx^2) and without its thermal
+                           pressure along x
 
    Call inj:step() once per time step, after the particles have moved
    (on_iteration_end). The leftmost layer moves by vx*tau per step; new
@@ -135,6 +141,18 @@ end
    the incoming flow stays exactly uniform.
 ]]
 function P.inflow_x(o)
+   -- Velocities of the ions that cross the plane, ~ v_x f(v): independent
+   -- Metropolis steps with proposals from f (no upper bound of v_x needed).
+   local accept = P.uniform(9176)
+   local function flux_weighted(f, x, y, z)
+      local vx, vy, vz = f(x, y, z)
+      for _ = 1, 4 do
+         local ux, uy, uz = f(x, y, z)
+         if vx <= 0.0 or ux > accept()*vx then vx, vy, vz = ux, uy, uz end
+      end
+      return vx, vy, vz
+   end
+
    local x1, _, y1, y2, z1, z2 = P.domain(pic_grid)
    local inj = {
       group   = o.group,
@@ -160,7 +178,7 @@ function P.inflow_x(o)
             local z = self.z1 + (k + 0.5)*self.d
             if self.keep == nil or self.keep(y, z) then
                local v = self.v
-               if self.vfun ~= nil then v = DblVector(self.vfun(x, y, z)) end
+               if self.vfun ~= nil then v = DblVector(flux_weighted(self.vfun, x, y, z)) end
                pic_particles:add(self.group, DblVector(x, y, z), v, self.ni)
                self.added = self.added + 1
             end
@@ -179,15 +197,20 @@ function P.inflow_x(o)
    return inj
 end
 
--- Normal deviates from a private generator (Park-Miller), so a task's loading
--- does not depend on other users of math.random.
-function P.gaussian(seed)
+-- Uniform deviates in (0, 1) from a private generator (Park-Miller), so a
+-- task's loading does not depend on other users of math.random.
+function P.uniform(seed)
    local s = math.floor(seed or 12345) % 2147483647
    if s <= 0 then s = s + 2147483646 end
-   local function uniform()
+   return function()
       s = (s*16807) % 2147483647
       return s/2147483647
    end
+end
+
+-- Normal deviates from the same kind of generator.
+function P.gaussian(seed)
+   local uniform = P.uniform(seed)
    local spare = nil
    return function()
       if spare ~= nil then

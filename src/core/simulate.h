@@ -13,7 +13,6 @@ namespace PIC {
 * Calculate magnetic field in half time step  (m+1/2)       *
 *                                                           *
 ************************************************************/
-void calc_magnetic_field_half_time(Grid& grid);
 
 /*******************************************
 *                                          *

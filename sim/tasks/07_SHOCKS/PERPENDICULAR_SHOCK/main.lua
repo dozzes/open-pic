@@ -30,17 +30,16 @@
    same resistivity on a grid of h = di/2 gives 0.86 VA and 2.15 (cold
    limit 0.855 and 2.17).
 
-   The ions have a small thermal spread, vth = 0.1 VA. A cold quiet lattice
-   is unstable on the grid (04_VERIFICATION/FLOW_ACROSS_B): with vth = 0 grid
-   noise broke out behind the ramp at t ~ 60/Wci and the mass flux through
-   the shock no longer closed (7 %).
+   The ions have a small thermal spread, vth = 0.1 VA. The run
+   does not need it: with vth = 0 it gives V_s = 0.87 VA and n2/n1 = 2.19
+   (cold limit 0.855 and 2.17).
 
    Momentum: in 1D Jx = 0, so the plasma as a whole feels no force along y
    and the total ion y-momentum must stay zero. Two engine defects broke
    this and drove the downstream along y at ~1-3 VA: the ions were pushed
    by the resistive part eta J of E (now E - eta J), and the convection
    field -Ui x B/c built from face averages left a residue in the ramp
-   (the deposited <v x B(r_p)> removes it: momentum_conserving_E, which is
+   (the deposited <(v - U) x B> removes it: momentum_conserving_E, which is
    off by default and switched on here). The log
    gives Py / (rho1 U * swept volume), and the energy balance.
 

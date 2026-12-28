@@ -43,14 +43,16 @@ struct Density
 {
     static constexpr bool has_face_density = true;
 
-    Density() : UP(0.0, 0.0, 0.0), UP_NP(0.0, 0.0, 0.0), VB(0.0, 0.0, 0.0), NP(0.0) {}
+    Density() : UP(0.0, 0.0, 0.0), UP_NP(0.0, 0.0, 0.0), VB(0.0, 0.0, 0.0), JC(0.0, 0.0, 0.0), NP(0.0) {}
     DblVector UP;    // ion momentum -> ion velocity
     DblVector UP_NP; // face charge weight of UP
-    DblVector VB;    // q v x B(r) on the faces, UP's stencil (see calc_electric_field)
+    DblVector VB;    // q (v - U) x B(r) on the faces, UP's stencil (see calc_electric_field)
+    DblVector JC;    // ion momentum in the cell centres, NP's stencil: JC / NP is their mean velocity
     double NP;       // ion charge density
 
     bool operator==(const Density& other) const {
-        return NP == other.NP && UP == other.UP && UP_NP == other.UP_NP && VB == other.VB;
+        return NP == other.NP && UP == other.UP && UP_NP == other.UP_NP && VB == other.VB
+            && JC == other.JC;
     }
 };
 
@@ -220,6 +222,7 @@ public:
             {
                 node.UP_NP += dg_node.UP_NP;
                 node.VB += dg_node.VB;
+                node.JC += dg_node.JC;
             }
         }
     }
