@@ -145,6 +145,9 @@ public:
         bool reflect_x_low = false, reflect_x_high = false;
         bool reflect_y_low = false, reflect_y_high = false;
         bool reflect_z_low = false, reflect_z_high = false;
+        // A flow leaves the box through the open high x side: the zero-gradient
+        // copy there takes one layer more on the nodes (see grid/boundary.h).
+        bool outflow_x_high = false;
         CFLSeverity CFL_severity;
     }; 
 

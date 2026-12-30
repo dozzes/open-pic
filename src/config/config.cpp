@@ -268,6 +268,7 @@ ostream& operator<<(ostream& os, const Config::Parameters& params)
        << "\nperiodic (x, y, z) = " << params.periodic_x << ", " << params.periodic_y << ", " << params.periodic_z
        << "\nreflect low (x, y, z) = " << params.reflect_x_low << ", " << params.reflect_y_low << ", " << params.reflect_z_low
        << "\nreflect high (x, y, z) = " << params.reflect_x_high << ", " << params.reflect_y_high << ", " << params.reflect_z_high
+       << "\noutflow_x_high = " << params.outflow_x_high
        << "\nConstants:"
        << "\nc = " << Constants::c()
        << "\ne = " << Constants::e()

@@ -12,7 +12,16 @@ FUNCTIONS
    nonperturbed_grp_UP(grid)
 
 NOTES
-   Package for boundary conditions
+   Zero-gradient boundary conditions for a box open on all six faces, the
+   reference for grid:zero_gradient (src/grid/boundary.h). Along z, then y,
+   then x the outermost layer inside the box and the ghost layers beyond it
+   take the value of the next layer. The box spans nodes 1..n-1, so the two
+   sides are mirror images only if the high one depends on the staggering:
+      values on nodes      0, 1 <- 2   and   n-1 <- n-2
+      values between them  0, 1 <- 2   and   n-2, n-1 <- n-3
+   With pic_parameters.outflow_x_high (a flow leaves the box through the high
+   x side) the values on nodes follow the second rule there too: B frozen on
+   node n-2 would feed what the flow carries out back into the box.
 ]]
 
 local P = {}
@@ -23,481 +32,56 @@ else
    _G[_REQUIREDNAME] = P
 end
 
-function P.nonperturbed_NP(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local NP = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      NP = grid:at(i, j, (to_z - 3)).NP
-      grid:at(i, j, (to_z - 2)).NP, grid:at(i, j, (to_z - 1)).NP, grid:at(i,j,to_z).NP = NP, NP, NP
-
-      NP = grid:at(i, j, 2).NP;
-      grid:at(i, j, 1).NP, grid:at(i, j, 0).NP = NP, NP
+-- One axis (1 = x, 2 = y, 3 = z) of one scalar: get(cell), set(cell, value).
+local function copy_axis(grid, ax, on_node, get, set)
+   local n = { grid:size_x(), grid:size_y(), grid:size_z() }
+   local a, b = ax == 1 and 2 or 1, ax == 3 and 2 or 3
+   local outflow = ax == 1 and pic_parameters.outflow_x_high
+   local hi = (on_node and not outflow) and n[ax] - 2 or n[ax] - 3
+   local c = {}
+   local function at(m)
+      c[ax] = m
+      return grid:at(c[1], c[2], c[3])
    end
-   end
-
-   -- Y
-   for i = 0, to_x do
-   for k = 0, to_z do
-      NP = grid:at(i, (to_y - 3), k).NP
-      grid:at(i, (to_y - 2), k).NP, grid:at(i, (to_y - 1), k).NP, grid:at(i, to_y, k).NP = NP, NP, NP
-
-      NP = grid:at(i, 2, k).NP;
-      grid:at(i, 1, k).NP, grid:at(i, 0, k).NP = NP, NP
-   end
-   end
-
-   --X
-   for j = 0, to_y do
-   for k = 0, to_z do
-      NP = grid:at((to_x - 3), j, k).NP
-      grid:at((to_x - 2), j, k).NP, grid:at((to_x - 1), j, k).NP, grid:at(to_x, j, k).NP = NP, NP, NP
-
-      NP = grid:at(2, j, k).NP
-      grid:at(1, j, k).NP, grid:at(0, j, k).NP = NP, NP
+   for i = 0, n[a] - 1 do
+   for j = 0, n[b] - 1 do
+      c[a], c[b] = i, j
+      local low, high = get(at(2)), get(at(hi))
+      set(at(0), low)
+      set(at(1), low)
+      for m = hi + 1, n[ax] - 1 do set(at(m), high) end
    end
    end
 end
 
-function P.nonperturbed_UP(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local UPx = 0.0
-   local UPy = 0.0
-   local UPz = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      UPx = grid:at(i, j, (to_z - 3)).UP.x
-      grid:at(i, j, (to_z - 2)).UP.x, grid:at(i, j, (to_z - 1)).UP.x, grid:at(i, j, to_z).UP.x = UPx, UPx, UPx
-
-      UPy = grid:at(i, j, (to_z - 3)).UP.y
-      grid:at(i, j, (to_z - 2)).UP.y, grid:at(i, j, (to_z - 1)).UP.y, grid:at(i, j, to_z).UP.y = UPy, UPy, UPy
-
-      UPz = grid:at(i, j, (to_z - 3)).UP.z
-      grid:at(i, j, (to_z - 2)).UP.z, grid:at(i, j, (to_z - 1)).UP.z, grid:at(i, j, to_z).UP.z = UPz, UPz, UPz
-
-      UPx = grid:at(i, j, 2).UP.x
-      grid:at(i, j, 1).UP.x, grid:at(i, j, 0).UP.x = UPx, UPx
-
-      UPy = grid:at(i, j, 2).UP.y
-      grid:at(i, j, 1).UP.y, grid:at(i, j, 0).UP.y = UPy, UPy
-
-      UPz = grid:at(i, j, 2).UP.z
-      grid:at(i, j, 1).UP.z, grid:at(i, j, 0).UP.z = UPz, UPz
-   end
-   end
-
-   -- Y
-   for i = 0, to_x do
-   for k = 0, to_z do
-      UPx = grid:at(i, (to_y - 3), k).UP.x
-      grid:at(i, (to_y - 2), k).UP.x, grid:at(i, (to_y - 1), k).UP.x, grid:at(i, to_y, k).UP.x = UPx, UPx, UPx
-
-      UPy = grid:at(i, (to_y - 3), k).UP.y
-      grid:at(i, (to_y - 2), k).UP.y, grid:at(i, (to_y - 1), k).UP.y, grid:at(i, to_y, k).UP.y = UPy, UPy, UPy
-
-      UPz = grid:at(i, (to_y - 3), k).UP.z
-      grid:at(i, (to_y - 2), k).UP.z, grid:at(i, (to_y - 1), k).UP.z, grid:at(i, to_y, k).UP.z = UPz, UPz, UPz
-
-      UPx = grid:at(i, 2, k).UP.x
-      grid:at(i, 1, k).UP.x, grid:at(i, 0, k).UP.x = UPx, UPx
-
-      UPy = grid:at(i, 2, k).UP.y
-      grid:at(i, 1, k).UP.y, grid:at(i, 0, k).UP.y = UPy, UPy
-
-      UPz = grid:at(i, 2, k).UP.z
-      grid:at(i, 1, k).UP.z, grid:at(i, 0, k).UP.z = UPz, UPz
-   end
-   end
-
-   --X
-   for j = 0, to_y do
-   for k = 0, to_z do
-      UPx = grid:at((to_x - 2), j, k).UP.x
-      grid:at((to_x - 1), j, k).UP.x, grid:at(to_x, j, k).UP.x = UPx, UPx
-
-      UPy = grid:at((to_x - 2), j, k).UP.y
-      grid:at((to_x - 1), j, k).UP.y, grid:at(to_x, j, k).UP.y = UPy, UPy
-
-      UPz = grid:at((to_x - 2), j, k).UP.z
-      grid:at((to_x - 1), j, k).UP.z, grid:at(to_x, j, k).UP.z = UPz, UPz
-
-      UPx = grid:at(2, j, k).UP.x
-      grid:at(1, j, k).UP.x, grid:at(0, j, k).UP.x = UPx, UPx
-
-      UPy = grid:at(2, j, k).UP.y
-      grid:at(1, j, k).UP.y, grid:at(0, j, k).UP.y = UPy, UPy
-
-      UPz = grid:at(2, j, k).UP.z
-      grid:at(1, j, k).UP.z, grid:at(0, j, k).UP.z = UPz, UPz
-   end
+local function center(field)
+   local function get(c) return c[field] end
+   local function set(c, v) c[field] = v end
+   return function(grid)
+      for ax = 3, 1, -1 do copy_axis(grid, ax, false, get, set) end
    end
 end
 
-function P.nonperturbed_UE(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local UEx = 0.0
-   local UEy = 0.0
-   local UEz = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      UEx = grid:at(i, j, (to_z - 3)).UE.x
-      grid:at(i ,j, (to_z - 2)).UE.x, grid:at(i ,j, (to_z - 1)).UE.x, grid:at(i, j, to_z).UE.x = UEx, UEx, UEx
-
-      UEy = grid:at(i, j, (to_z - 3)).UE.y
-      grid:at(i ,j, (to_z - 2)).UE.y, grid:at(i ,j, (to_z - 1)).UE.y, grid:at(i, j, to_z).UE.y = UEy, UEy, UEy
-
-      UEz = grid:at(i, j, (to_z - 3)).UE.z
-      grid:at(i ,j, (to_z - 2)).UE.z, grid:at(i ,j, (to_z - 1)).UE.z, grid:at(i, j, to_z).UE.z = UEz, UEz, UEz
-
-      UEx = grid:at(i, j, 2).UE.x
-      grid:at(i, j, 1).UE.x, grid:at(i, j, 0).UE.x = UEx, UEx
-
-      UEy = grid:at(i, j, 2).UE.y
-      grid:at(i, j, 1).UE.y, grid:at(i, j, 0).UE.y = UEy, UEy
-
-      UEz = grid:at(i, j, 2).UE.z
-      grid:at(i, j, 1).UE.z, grid:at(i, j, 0).UE.z = UEz, UEz
-  end
-  end
-
-  -- Y
-  for i = 0, to_x do
-  for k = 0, to_z do
-     UEx = grid:at(i, (to_y - 3), k).UE.x
-     grid:at(i, (to_y - 2), k).UE.x, grid:at(i, (to_y - 1), k).UE.x, grid:at(i, to_y ,k).UE.x = UEx, UEx, UEx
-
-     UEy = grid:at(i, (to_y - 3), k).UE.y
-     grid:at(i, (to_y - 2), k).UE.y, grid:at(i, (to_y - 1), k).UE.y, grid:at(i, to_y ,k).UE.y = UEy, UEy, UEy
-
-     UEz = grid:at(i, (to_y - 3), k).UE.z
-     grid:at(i, (to_y - 2), k).UE.z, grid:at(i, (to_y - 1), k).UE.z, grid:at(i, to_y ,k).UE.z = UEz, UEz, UEz
-
-     UEx = grid:at(i, 2, k).UE.x
-     grid:at(i, 1, k).UE.x, grid:at(i, 0, k).UE.x = UEx, UEx
-
-     UEy = grid:at(i, 2, k).UE.y
-     grid:at(i, 1, k).UE.y, grid:at(i, 0, k).UE.y = UEy, UEy
-
-     UEz = grid:at(i, 2, k).UE.z
-     grid:at(i, 1, k).UE.z, grid:at(i, 0, k).UE.z = UEz, UEz
-  end
-  end
-
-  --X
-  for j = 0, to_y do
-  for k = 0, to_z do
-     UEx = grid:at(to_x - 2, j, k).UE.x
-     grid:at((to_x - 1), j, k).UE.x, grid:at(to_x, j, k).UE.x = UEx, UEx
-
-     UEy = grid:at((to_x - 2), j, k).UE.y
-     grid:at((to_x - 1), j, k).UE.y, grid:at(to_x, j, k).UE.y = UEy, UEy
-
-     UEz = grid:at((to_x - 2), j, k).UE.z
-     grid:at((to_x - 1), j, k).UE.z, grid:at(to_x, j, k).UE.z = UEz, UEz
-
-     UEx = grid:at(2, j, k).UE.x
-     grid:at(1, j, k).UE.x, grid:at(0, j, k).UE.x = UEx, UEx
-
-     UEy = grid:at(2, j, k).UE.y
-     grid:at(1, j, k).UE.y, grid:at(0, j, k).UE.y = UEy, UEy
-
-     UEz = grid:at(2, j, k).UE.z
-     grid:at(1, j, k).UE.z, grid:at(0, j, k).UE.z = UEz, UEz
-  end
-  end
-end
-
-function P.nonperturbed_MF(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local Bx = 0.0
-   local By = 0.0
-   local Bz = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      Bx = grid:at(i, j, (to_z - 3)).B.x
-      grid:at(i ,j, (to_z - 2)).B.x, grid:at(i ,j, (to_z - 1)).B.x, grid:at(i, j, to_z).B.x = Bx, Bx, Bx
-
-      By = grid:at(i, j, (to_z - 3)).B.y
-      grid:at(i ,j, (to_z - 2)).B.y, grid:at(i ,j, (to_z - 1)).B.y, grid:at(i, j, to_z).B.y = By, By, By
-
-      Bz = grid:at(i, j, (to_z - 3)).B.z
-      grid:at(i ,j, (to_z - 2)).B.z, grid:at(i ,j, (to_z - 1)).B.z, grid:at(i, j, to_z).B.z = Bz, Bz, Bz
-
-      Bx = grid:at(i, j, 2).B.x
-      grid:at(i, j, 1).B.x, grid:at(i, j, 0).B.x = Bx, Bx
-
-      By = grid:at(i, j, 2).B.y
-      grid:at(i, j, 1).B.y, grid:at(i, j, 0).B.y = By, By
-
-      Bz = grid:at(i, j, 2).B.z
-      grid:at(i, j, 1).B.z, grid:at(i, j, 0).B.z = Bz, Bz
-  end
-  end
-
-  -- Y
-  for i = 0, to_x do
-  for k = 0, to_z do
-     Bx = grid:at(i, (to_y - 3), k).B.x
-     grid:at(i, (to_y - 2), k).B.x, grid:at(i, (to_y - 1), k).B.x, grid:at(i, to_y ,k).B.x = Bx, Bx, Bx
-
-     By = grid:at(i, (to_y - 3), k).B.y
-     grid:at(i, (to_y - 2), k).B.y, grid:at(i, (to_y - 1), k).B.y, grid:at(i, to_y ,k).B.y = By, By, By
-
-     Bz = grid:at(i, (to_y - 3), k).B.z
-     grid:at(i, (to_y - 2), k).B.z, grid:at(i, (to_y - 1), k).B.z, grid:at(i, to_y ,k).B.z = Bz, Bz, Bz
-
-     Bx = grid:at(i, 2, k).B.x
-     grid:at(i, 1, k).B.x, grid:at(i, 0, k).B.x = Bx, Bx
-
-     By = grid:at(i, 2, k).B.y
-     grid:at(i, 1, k).B.y, grid:at(i, 0, k).B.y = By, By
-
-     Bz = grid:at(i, 2, k).B.z
-     grid:at(i, 1, k).B.z, grid:at(i, 0, k).B.z = Bz, Bz
-  end
-  end
-
-  --X
-  for j = 0, to_y do
-  for k = 0, to_z do
-     Bx = grid:at(to_x - 2, j, k).B.x
-     grid:at((to_x - 1), j, k).B.x, grid:at(to_x, j, k).B.x = Bx, Bx
-
-     By = grid:at((to_x - 2), j, k).B.y
-     grid:at((to_x - 1), j, k).B.y, grid:at(to_x, j, k).B.y = By, By
-
-     Bz = grid:at((to_x - 2), j, k).B.z
-     grid:at((to_x - 1), j, k).B.z, grid:at(to_x, j, k).B.z = Bz, Bz
-
-     Bx = grid:at(2, j, k).B.x
-     grid:at(1, j, k).B.x, grid:at(0, j, k).B.x = Bx, Bx
-
-     By = grid:at(2, j, k).B.y
-     grid:at(1, j, k).B.y, grid:at(0, j, k).B.y = By, By
-
-     Bz = grid:at(2, j, k).B.z
-     grid:at(1, j, k).B.z, grid:at(0, j, k).B.z = Bz, Bz
-  end
-  end
-end
-
-function P.nonperturbed_EF(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local Ex = 0.0
-   local Ey = 0.0
-   local Ez = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      Ex = grid:at(i, j, (to_z - 3)).E.x
-      grid:at(i, j, (to_z - 2)).E.x, grid:at(i, j, (to_z - 1)).E.x, grid:at(i, j, to_z).E.x = Ex, Ex, Ex
-
-      Ey = grid:at(i, j, (to_z - 3)).E.y
-      grid:at(i, j, (to_z - 2)).E.y, grid:at(i, j, (to_z - 1)).E.y, grid:at(i, j, to_z).E.y = Ey, Ey, Ey
-
-      Ez = grid:at(i, j, (to_z - 3)).E.z
-      grid:at(i, j, (to_z - 2)).E.z, grid:at(i, j, (to_z - 1)).E.z, grid:at(i, j, to_z).E.z = Ez, Ez, Ez
-
-      Ex = grid:at(i, j, 2).E.x
-      grid:at(i, j, 1).E.x, grid:at(i, j, 0).E.x = Ex, Ex
-
-      Ey = grid:at(i, j, 2).E.y
-      grid:at(i, j, 1).E.y, grid:at(i, j, 0).E.y = Ey, Ey
-
-      Ez = grid:at(i, j, 2).E.z
-      grid:at(i, j, 1).E.z, grid:at(i, j, 0).E.z = Ez, Ez
-   end
-   end
-
-   -- Y
-   for i = 0, to_x do
-   for k = 0, to_z do
-      Ex = grid:at(i, (to_y - 3), k).E.x
-      grid:at(i, (to_y - 2), k).E.x, grid:at(i, (to_y - 1), k).E.x, grid:at(i, to_y, k).E.x = Ex, Ex, Ex
-
-      Ey = grid:at(i, (to_y - 3), k).E.y
-      grid:at(i, (to_y - 2), k).E.y, grid:at(i, (to_y - 1), k).E.y, grid:at(i, to_y, k).E.y = Ey, Ey, Ey
-
-      Ez = grid:at(i, (to_y - 3), k).E.z
-      grid:at(i, (to_y - 2), k).E.z, grid:at(i, (to_y - 1), k).E.z, grid:at(i, to_y, k).E.z = Ez, Ez, Ez
-
-      Ex = grid:at(i, 2, k).E.x
-      grid:at(i, 1, k).E.x, grid:at(i, 0, k).E.x = Ex, Ex
-
-      Ey = grid:at(i, 2, k).E.y
-      grid:at(i, 1, k).E.y, grid:at(i, 0, k).E.y = Ey, Ey
-
-      Ez = grid:at(i, 2, k).E.z
-      grid:at(i, 1, k).E.z, grid:at(i, 0, k).E.z = Ez, Ez
-   end
-   end
-
-   --X
-   for j = 0, to_y do
-   for k = 0, to_z do
-      Ex = grid:at((to_x - 2), j, k).E.x
-      grid:at((to_x - 1), j, k).E.x, grid:at(to_x, j, k).E.x = Ex, Ex
-
-      Ey = grid:at((to_x - 2), j, k).E.y
-      grid:at((to_x - 1), j, k).E.y, grid:at(to_x, j, k).E.y = Ey, Ey
-
-      Ez = grid:at((to_x - 2), j, k).E.z
-      grid:at((to_x - 1), j, k).E.z, grid:at(to_x, j, k).E.z = Ez, Ez
-
-      Ex = grid:at(2, j, k).E.x
-      grid:at(1, j, k).E.x, grid:at(0, j, k).E.x = Ex, Ex
-
-      Ey = grid:at(2, j, k).E.y
-      grid:at(1, j, k).E.y, grid:at(0, j, k).E.y = Ey, Ey
-
-      Ez = grid:at(2, j, k).E.z
-      grid:at(1, j, k).E.z, grid:at(0, j, k).E.z = Ez, Ez
-   end
+-- Faces (UP, UE, E): component c is on the nodes along c only; edges (B):
+-- on the nodes along the two other axes.
+local function vector(field, on_edges)
+   return function(grid)
+      for ax = 3, 1, -1 do
+         for i, comp in ipairs{ "x", "y", "z" } do
+            copy_axis(grid, ax, (i == ax) ~= on_edges,
+                      function(c) return c[field][comp] end,
+                      function(c, v) c[field][comp] = v end)
+         end
+      end
    end
 end
 
-function P.nonperturbed_grp_NP(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local NP = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      NP = grid:at(i, j, (to_z - 3)).NP
-      grid:at(i, j, (to_z - 2)).NP, grid:at(i, j, (to_z - 1)).NP, grid:at(i,j,to_z).NP = NP, NP, NP
-
-      NP = grid:at(i, j, 2).NP;
-      grid:at(i, j, 1).NP, grid:at(i, j, 0).NP = NP, NP
-   end
-   end
-
-   -- Y
-   for i = 0, to_x do
-   for k = 0, to_z do
-      NP = grid:at(i, (to_y - 3), k).NP
-      grid:at(i, (to_y - 2), k).NP, grid:at(i, (to_y - 1), k).NP, grid:at(i, to_y, k).NP = NP, NP, NP
-
-      NP = grid:at(i, 2, k).NP;
-      grid:at(i, 1, k).NP, grid:at(i, 0, k).NP = NP, NP
-   end
-   end
-
-   --X
-   for j = 0, to_y do
-   for k = 0, to_z do
-      NP = grid:at((to_x - 3), j, k).NP
-      grid:at((to_x - 2), j, k).NP, grid:at((to_x - 1), j, k).NP, grid:at(to_x, j, k).NP = NP, NP, NP
-
-      NP = grid:at(2, j, k).NP
-      grid:at(1, j, k).NP, grid:at(0, j, k).NP = NP, NP
-   end
-   end
-end
-
-function P.nonperturbed_grp_UP(grid)
-   local to_x = grid:size_x() - 1
-   local to_y = grid:size_y() - 1
-   local to_z = grid:size_z() - 1
-
-   local UPx = 0.0
-   local UPy = 0.0
-   local UPz = 0.0
-
-   -- Z
-   for i = 0, to_x do
-   for j = 0, to_y do
-      UPx = grid:at(i, j, (to_z - 3)).UP.x
-      grid:at(i, j, (to_z - 2)).UP.x, grid:at(i, j, (to_z - 1)).UP.x, grid:at(i, j, to_z).UP.x = UPx, UPx, UPx
-
-      UPy = grid:at(i, j, (to_z - 3)).UP.y
-      grid:at(i, j, (to_z - 2)).UP.y, grid:at(i, j, (to_z - 1)).UP.y, grid:at(i, j, to_z).UP.y = UPy, UPy, UPy
-
-      UPz = grid:at(i, j, (to_z - 3)).UP.z
-      grid:at(i, j, (to_z - 2)).UP.z, grid:at(i, j, (to_z - 1)).UP.z, grid:at(i, j, to_z).UP.z = UPz, UPz, UPz
-
-      UPx = grid:at(i, j, 2).UP.x
-      grid:at(i, j, 1).UP.x, grid:at(i, j, 0).UP.x = UPx, UPx
-
-      UPy = grid:at(i, j, 2).UP.y
-      grid:at(i, j, 1).UP.y, grid:at(i, j, 0).UP.y = UPy, UPy
-
-      UPz = grid:at(i, j, 2).UP.z
-      grid:at(i, j, 1).UP.z, grid:at(i, j, 0).UP.z = UPz, UPz
-   end
-   end
-
-   -- Y
-   for i = 0, to_x do
-   for k = 0, to_z do
-      UPx = grid:at(i, (to_y - 3), k).UP.x
-      grid:at(i, (to_y - 2), k).UP.x, grid:at(i, (to_y - 1), k).UP.x, grid:at(i, to_y, k).UP.x = UPx, UPx, UPx
-
-      UPy = grid:at(i, (to_y - 3), k).UP.y
-      grid:at(i, (to_y - 2), k).UP.y, grid:at(i, (to_y - 1), k).UP.y, grid:at(i, to_y, k).UP.y = UPy, UPy, UPy
-
-      UPz = grid:at(i, (to_y - 3), k).UP.z
-      grid:at(i, (to_y - 2), k).UP.z, grid:at(i, (to_y - 1), k).UP.z, grid:at(i, to_y, k).UP.z = UPz, UPz, UPz
-
-      UPx = grid:at(i, 2, k).UP.x
-      grid:at(i, 1, k).UP.x, grid:at(i, 0, k).UP.x = UPx, UPx
-
-      UPy = grid:at(i, 2, k).UP.y
-      grid:at(i, 1, k).UP.y, grid:at(i, 0, k).UP.y = UPy, UPy
-
-      UPz = grid:at(i, 2, k).UP.z
-      grid:at(i, 1, k).UP.z, grid:at(i, 0, k).UP.z = UPz, UPz
-   end
-   end
-
-   --X
-   for j = 0, to_y do
-   for k = 0, to_z do
-      UPx = grid:at((to_x - 2), j, k).UP.x
-      grid:at((to_x - 1), j, k).UP.x, grid:at(to_x, j, k).UP.x = UPx, UPx
-
-      UPy = grid:at((to_x - 2), j, k).UP.y
-      grid:at((to_x - 1), j, k).UP.y, grid:at(to_x, j, k).UP.y = UPy, UPy
-
-      UPz = grid:at((to_x - 2), j, k).UP.z
-      grid:at((to_x - 1), j, k).UP.z, grid:at(to_x, j, k).UP.z = UPz, UPz
-
-      UPx = grid:at(2, j, k).UP.x
-      grid:at(1, j, k).UP.x, grid:at(0, j, k).UP.x = UPx, UPx
-
-      UPy = grid:at(2, j, k).UP.y
-      grid:at(1, j, k).UP.y, grid:at(0, j, k).UP.y = UPy, UPy
-
-      UPz = grid:at(2, j, k).UP.z
-      grid:at(1, j, k).UP.z, grid:at(0, j, k).UP.z = UPz, UPz
-   end
-   end
-end
+P.nonperturbed_NP     = center("NP")
+P.nonperturbed_UP     = vector("UP", false)
+P.nonperturbed_UE     = vector("UE", false)
+P.nonperturbed_MF     = vector("B", true)
+P.nonperturbed_EF     = vector("E", false)
+P.nonperturbed_grp_NP = P.nonperturbed_NP
+P.nonperturbed_grp_UP = P.nonperturbed_UP
 
 return P

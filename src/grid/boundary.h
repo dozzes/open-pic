@@ -4,10 +4,21 @@
 // sim/lib/bound_cond.lua: same layers, same order of axes, but fast enough to
 // be called several times per time step on large grids.
 //
-// Along z, then y, then x (later axes overwrite edges and corners):
+// Along z, then y, then x (later axes overwrite edges and corners) the
+// outermost layer inside the box and the ghost layers beyond it take the
+// value of the next layer. The box spans nodes 1..n-1, so with n nodes:
 //   low side:  layers 0, 1 take the value of layer 2;
-//   high side: layers above `to - hi` take the value of layer `to - hi`,
-//              where to = n - 1. hi = 3 except along x for vector fields (2).
+//   high side: on the nodes, layer n-1 takes that of n-2 (the mirror image of
+//              1 and 2); between them, n-2 and n-1 take that of n-3.
+// The two sides have to be mirror images. The high side used to overwrite one
+// or two layers more: Ohm's law then took curl B across the copied layers,
+// a false current that grew a layer of B along the high face only
+// (OPEN_MAGNETOSPHERE lost its up-down symmetry).
+// The exception is a high x side through which a flow leaves the box
+// (outflow_x_high, set by the case): with the mirrored rule the tangential B
+// of node n-2 sees equal E on both sides, so it never changes, and what the
+// flow carries out feeds back into the box (FLOW_ACROSS_B: round-off grows at
+// ~0.15 Wci). There the values on the nodes take n-3 too, which is stable.
 // A periodic axis (Config) is skipped: periodic_fill sets its ghost layers.
 // A reflecting side (reflect_*) is a wall: the particle deposit there is
 // folded back (reflect_fold), so the cells next to it are as good as any;
@@ -21,69 +32,75 @@
 
 namespace PIC {
 
-template <class GridT, class FieldT, class NodeT>
-void zero_gradient(GridT& g, FieldT NodeT::* field, index_t hi_x)
+// Where a value sits along an axis: in the middle between nodes k and k + 1
+// (Half) or on node k (Node).
+enum class Stagger { Half, Node };
+
+// One axis of one scalar (a field or a component of a vector field).
+// `value(cell)` returns a reference to it.
+template <class GridT, class ValueT>
+void zero_gradient_axis(GridT& g, int ax, Stagger st, bool wall_low, bool wall_high, ValueT value)
 {
-    const index_t nx = g.size_x(), ny = g.size_y(), nz = g.size_z();
-    const index_t to_x = nx - 1, to_y = ny - 1, to_z = nz - 1;
-    const index_t lo = 2;
-    const index_t hi_yz = 3;
+    const index_t size[3] = { g.size_x(), g.size_y(), g.size_z() };
+    const index_t n  = size[ax];
+    const index_t n1 = ax == 0 ? size[1] : size[0];
+    const index_t n2 = ax == 2 ? size[1] : size[2];
 
-    if (nx < 6 || ny < 6 || nz < 6)
+    // First layer kept on each side. The box is n - 2 cells between nodes 1
+    // and n - 1: node k mirrors into n - k, cell k into n - 1 - k. A wall
+    // changes its ghost layer only.
+    const index_t lo = wall_low ? 1 : 2;
+    const bool outflow = ax == 0 && Config::parameters().outflow_x_high;
+    const bool mirrored = st == Stagger::Node && !outflow;
+    const index_t hi = wall_high || mirrored ? n - 2 : n - 3;
+
+#pragma omp parallel for
+    for (index_t a = 0; a < n1; ++a)
+    for (index_t b = 0; b < n2; ++b)
+    {
+        const auto at = [&](index_t m) -> auto& {
+            return value(ax == 0 ? g(m, a, b) : (ax == 1 ? g(a, m, b) : g(a, b, m)));
+        };
+        const double low = at(lo), high = at(hi);
+        for (index_t m = 0; m < lo; ++m) at(m) = low;
+        for (index_t m = hi + 1; m < n; ++m) at(m) = high;
+    }
+}
+
+template <class GridT, class ApplyT>
+void zero_gradient_axes(GridT& g, ApplyT apply)
+{
+    if (g.size_x() < 6 || g.size_y() < 6 || g.size_z() < 6)
         throw std::domain_error("zero_gradient: the grid must have at least 6 nodes along each axis");
-
     const auto& p = Config::parameters();
+    if (!p.periodic_z) apply(2, p.reflect_z_low, p.reflect_z_high);
+    if (!p.periodic_y) apply(1, p.reflect_y_low, p.reflect_y_high);
+    if (!p.periodic_x) apply(0, p.reflect_x_low, p.reflect_x_high);
+}
 
-    // Source layer and first overwritten layer of each side: a wall copies
-    // layer 1 (n-2) into the ghost layer 0 (n-1) only.
-    const index_t lo_src_z = p.reflect_z_low ? 1 : lo, lo_end_z = p.reflect_z_low ? 1 : lo;
-    const index_t lo_src_y = p.reflect_y_low ? 1 : lo, lo_end_y = p.reflect_y_low ? 1 : lo;
-    const index_t lo_src_x = p.reflect_x_low ? 1 : lo, lo_end_x = p.reflect_x_low ? 1 : lo;
-    const index_t hi_src_z = p.reflect_z_high ? to_z - 1 : to_z - hi_yz;
-    const index_t hi_src_y = p.reflect_y_high ? to_y - 1 : to_y - hi_yz;
-    const index_t hi_src_x = p.reflect_x_high ? to_x - 1 : to_x - hi_x;
+// A value in the cell centres (NP, Te, eta).
+template <class GridT, class NodeT>
+void zero_gradient(GridT& g, double NodeT::* field)
+{
+    zero_gradient_axes(g, [&](int ax, bool lo, bool hi) {
+        zero_gradient_axis(g, ax, Stagger::Half, lo, hi, [field](NodeT& c) -> double& { return c.*field; });
+    });
+}
 
-    // Z
-    if (!p.periodic_z)
-    {
-#pragma omp parallel for
-    for (index_t i = 0; i < nx; ++i)
-    for (index_t j = 0; j < ny; ++j)
-    {
-        const FieldT low = g(i, j, lo_src_z).*field;
-        for (index_t k = 0; k < lo_end_z; ++k) g(i, j, k).*field = low;
-        const FieldT high = g(i, j, hi_src_z).*field;
-        for (index_t k = hi_src_z + 1; k <= to_z; ++k) g(i, j, k).*field = high;
-    }
-    }
-
-    // Y
-    if (!p.periodic_y)
-    {
-#pragma omp parallel for
-    for (index_t i = 0; i < nx; ++i)
-    for (index_t k = 0; k < nz; ++k)
-    {
-        const FieldT low = g(i, lo_src_y, k).*field;
-        for (index_t j = 0; j < lo_end_y; ++j) g(i, j, k).*field = low;
-        const FieldT high = g(i, hi_src_y, k).*field;
-        for (index_t j = hi_src_y + 1; j <= to_y; ++j) g(i, j, k).*field = high;
-    }
-    }
-
-    // X
-    if (!p.periodic_x)
-    {
-#pragma omp parallel for
-    for (index_t j = 0; j < ny; ++j)
-    for (index_t k = 0; k < nz; ++k)
-    {
-        const FieldT low = g(lo_src_x, j, k).*field;
-        for (index_t i = 0; i < lo_end_x; ++i) g(i, j, k).*field = low;
-        const FieldT high = g(hi_src_x, j, k).*field;
-        for (index_t i = hi_src_x + 1; i <= to_x; ++i) g(i, j, k).*field = high;
-    }
-    }
+// A vector on the faces (UP, UE, E: component c on nodes along c, between
+// them along the others) or on the edges (B: the other way round).
+template <class GridT, class NodeT>
+void zero_gradient(GridT& g, DblVector NodeT::* field, bool on_edges)
+{
+    static double DblVector::* const comp[3] = { &DblVector::x, &DblVector::y, &DblVector::z };
+    zero_gradient_axes(g, [&](int ax, bool lo, bool hi) {
+        for (int c = 0; c < 3; ++c)
+        {
+            double DblVector::* const m = comp[c];
+            zero_gradient_axis(g, ax, (c == ax) != on_edges ? Stagger::Node : Stagger::Half, lo, hi,
+                               [field, m](NodeT& cell) -> double& { return (cell.*field).*m; });
+        }
+    });
 }
 
 // Periodic axes: ghost layer 0 is a copy of layer n-2 and ghost layer n-1
@@ -277,21 +294,21 @@ void reflect_fold(DensityGridT& g)
 // Field by name, as used from Lua: "NP", "UP", "UE", "E", "B", "Te", "eta".
 inline void zero_gradient(Grid& g, const std::string& name)
 {
-    if      (name == "NP")  zero_gradient(g, &Cell::NP, 3);
-    else if (name == "UP")  zero_gradient(g, &Cell::UP, 2);
-    else if (name == "UE")  zero_gradient(g, &Cell::UE, 2);
-    else if (name == "E")   zero_gradient(g, &Cell::E, 2);
-    else if (name == "B")   zero_gradient(g, &Cell::B, 2);
-    else if (name == "Te")  zero_gradient(g, &Cell::Te, 3);
-    else if (name == "eta") zero_gradient(g, &Cell::eta, 3);
+    if      (name == "NP")  zero_gradient(g, &Cell::NP);
+    else if (name == "UP")  zero_gradient(g, &Cell::UP, false);
+    else if (name == "UE")  zero_gradient(g, &Cell::UE, false);
+    else if (name == "E")   zero_gradient(g, &Cell::E, false);
+    else if (name == "B")   zero_gradient(g, &Cell::B, true);
+    else if (name == "Te")  zero_gradient(g, &Cell::Te);
+    else if (name == "eta") zero_gradient(g, &Cell::eta);
     else throw std::invalid_argument("zero_gradient: unknown grid field '" + name + "'");
 }
 
 template <class DensityGridT>
 void zero_gradient_density(DensityGridT& g, const std::string& name)
 {
-    if      (name == "NP") zero_gradient(g, &Density::NP, 3);
-    else if (name == "UP") zero_gradient(g, &Density::UP, 2);
+    if      (name == "NP") zero_gradient(g, &Density::NP);
+    else if (name == "UP") zero_gradient(g, &Density::UP, false);
     else throw std::invalid_argument("zero_gradient: unknown density field '" + name + "'");
 }
 

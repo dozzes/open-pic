@@ -74,6 +74,7 @@ pic_parameters.save_grid_z_plains = true
 pic_parameters.push_method    = ParticlePushAlg.Boris
 pic_parameters.grid_threshold = GridThreshold.Min_Density
 pic_parameters.dens_cutoff    = 0.05*n0
+pic_parameters.outflow_x_high = true          -- the flow leaves through x = x_max
 plasma.set_scales(sp)
 
 plasma.write_params("lua_params.txt", {

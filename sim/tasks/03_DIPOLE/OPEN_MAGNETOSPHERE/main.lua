@@ -94,6 +94,7 @@ pic_parameters.push_method    = ParticlePushAlg.Boris
 pic_parameters.grid_threshold = GridThreshold.Local_CFL
 pic_parameters.cfl_severity   = CFLSeverity.Stop
 pic_parameters.dens_cutoff    = 0.05*n0
+pic_parameters.outflow_x_high = true          -- the flow leaves through x = x_max
 pic_parameters.resistivity    = plasma.cell_resistivity(sp, h, 0.25)
 pic_parameters.Spitzer_Te_ref = 0.0
 -- Ions that reach the body pile up in the strongest field of the run; a

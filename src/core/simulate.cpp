@@ -90,15 +90,17 @@ static void update_centre_velocity(const Grid& grid, bool extrapolate)
 
 // The four nodes round the middle of the interval (i, i+1) of an axis with the
 // weights of cubic interpolation; next to the end of the grid, the two nearest
-// nodes. Two everywhere would smooth B by cos(k h/2) once more on its way to
-// the ions.
+// nodes. On a non-periodic axis the box spans nodes 1..n-1, so the wide stencil
+// stops at node 1 as it does at n-1: with ghost node 0 in it the outermost cells
+// of the two sides were not mirror images. Two everywhere would smooth B by
+// cos(k h/2) once more on its way to the ions.
 struct MidStencil
 {
     index_t i[4];
     double w[4];
     MidStencil(index_t at, index_t n, bool periodic)
     {
-        const bool wide = at >= 1 && (at + 2 < n || (periodic && at + 1 < n));
+        const bool wide = periodic ? at >= 1 && at + 1 < n : at >= 2 && at + 2 < n;
         i[0] = wide ? at - 1 : at;
         i[1] = at;
         i[2] = std::min(at + 1, n - 1);
@@ -835,6 +837,26 @@ void calc_electric_field(Grid& grid, bool for_push)
         }
     });
     if (!for_push) return;
+    // The loop above sets faces 1..n-2. On the outermost faces of a non-periodic
+    // axis E is a copy of the next face (zero_gradient, pin_low_walls), so what the
+    // push takes off it has to be the copy too: left as they were, off and split
+    // were zero on face n-1 only, and the ions felt another force at the high side
+    // than at the low one.
+    {
+        static double DblVector::* const normal[3] = { &DblVector::x, &DblVector::y, &DblVector::z };
+        const auto& p = Config::parameters();
+        const bool periodic[3] = { p.periodic_x, p.periodic_y, p.periodic_z };
+        const bool wall_high[3] = { p.reflect_x_high, p.reflect_y_high, p.reflect_z_high };
+        for (int ax = 0; ax < 3; ++ax)
+        {
+            if (periodic[ax]) continue;
+            double DblVector::* const m = normal[ax];
+            zero_gradient_axis(sPushField, ax, Stagger::Node, false, wall_high[ax],
+                               [m](PushField& f) -> double& { return f.off.*m; });
+            zero_gradient_axis(sPushField, ax, Stagger::Node, false, wall_high[ax],
+                               [m](PushField& f) -> double& { return f.split.*m; });
+        }
+    }
     fill_push_centres(grid);
     if (any_periodic())
         periodic_fill(sPushField);   // B of the ghosts, for the links
@@ -992,19 +1014,31 @@ bool local_Alfven_CFL(Grid& grid, index_t i, index_t j, index_t k)
     // Next to a magnetic null the gathered B can cancel to ~0 while the
     // edges of the cell carry a finite field, and the floor would fall to
     // dens_cutoff exactly where the field turns fastest (the null ring of a
-    // dipole in southward IMF blew up so). Take also the largest raw edge
-    // field of the cell and its six neighbours.
+    // dipole in southward IMF blew up so). Take also the largest component of
+    // B along each axis on the edges of the cell and its six neighbours. All
+    // four edges of a cell along each axis count, not only the three stored in
+    // it: those lie on its low side, so the floor of a mirror-symmetric plasma
+    // was not mirror-symmetric.
     double B = vec_B.abs();
     {
         const index_t nx = grid.size_x(), ny = grid.size_y(), nz = grid.size_z();
         const index_t m1 = static_cast<index_t>(-1); // index_t is unsigned
         const index_t di[7][3] = {{0,0,0},{1,0,0},{0,1,0},{0,0,1},{m1,0,0},{0,m1,0},{0,0,m1}};
+        double bx = 0.0, by = 0.0, bz = 0.0;
+        const auto raise = [&](double& m, index_t ii, index_t jj, index_t kk, double DblVector::* c) {
+            if (ii >= nx || jj >= ny || kk >= nz) return; // wrap covers -1
+            m = std::max(m, std::fabs(grid(ii,jj,kk).B.*c));
+        };
         for (const auto& d : di)
+        for (index_t u = 0; u < 2; ++u)
+        for (index_t v = 0; v < 2; ++v)
         {
             const index_t ii = i + d[0], jj = j + d[1], kk = k + d[2];
-            if (ii >= nx || jj >= ny || kk >= nz) continue; // wrap covers -1
-            B = std::max(B, grid(ii,jj,kk).B.abs());
+            raise(bx, ii,     jj + u, kk + v, &DblVector::x);
+            raise(by, ii + u, jj,     kk + v, &DblVector::y);
+            raise(bz, ii + u, jj + v, kk,     &DblVector::z);
         }
+        B = std::max(B, std::sqrt(bx*bx + by*by + bz*bz));
     }
 
     const double mp = ParticleGroups::max_mp()*PIC::Constants::mp();

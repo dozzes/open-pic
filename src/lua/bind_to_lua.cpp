@@ -301,6 +301,7 @@ bool bind_to_lua(sol::state& lua, const char* lua_cfg_file_name, Grid& grid, Par
         "reflect_y_high", &Config::Parameters::reflect_y_high,
         "reflect_z_low", &Config::Parameters::reflect_z_low,
         "reflect_z_high", &Config::Parameters::reflect_z_high,
+        "outflow_x_high", &Config::Parameters::outflow_x_high,
         "use_filtering", & Config::Parameters::use_filtering
     );
 
