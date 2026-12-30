@@ -37,7 +37,7 @@
        t = 4/Wci;
      - regression, 8 %: the time when psi = 1 B0 di, the peak dpsi/dt (over
        2/Wci), the rate normalised with B_up and V_A,up (averaged over
-       |x'| < 1 di, 2 di < |y'| < 4 di at the peak) and psi at t_end =
+       |x'| < 1 di, 2 di < |y'| < 4 di and the same 2/Wci) and psi at t_end =
        40/Wci against the values of an earlier run. No published run has
        this setup, and the X-line resistivity sets the rate, so these show
        that the result has not changed, not that it is right;
@@ -45,12 +45,12 @@
 
    Measured (h = 0.32 di): balance 0.034 (|B|) and 0.044 (n); psi = 1 at
    t = 14.3/Wci; dpsi/dt stays at 0.05 .. 0.08 B0 VA from t = 4 to 40/Wci
-   (peak 0.084 at t = 16) with B_up = 0.74 B0, n_up = 0.80 n0, i.e. a
-   normalised rate of 0.138; psi(40) = 2.51 B0 di; the quadrupole measure is
+   (peak 0.084 at t = 16) with B_up = 0.76 B0, n_up = 0.82 n0, i.e. a
+   normalised rate of 0.134; psi(40) = 2.51 B0 di; the quadrupole measure is
    0.023 B0 with the GEM sign in 51 % of the cells (no quadrupole, as
    expected with a guide field). With lambda = 0.5 di the rate is 0.09 ..
    0.10 B0 VA. GEM_RECONNECTION, with a smaller X-line resistivity, gives
-   0.25 B0 VA and a normalised rate of 0.19. The guide field lowers the
+   0.23 B0 VA and a normalised rate of 0.17. The guide field lowers the
    rate, as in PIC (Pritchett & Coroniti 2004), but the two cases differ in
    the density profile, the sheet thickness and alpha_X, so the size of the
    drop is not a test. The dissipation at the X line is the localized eta (see

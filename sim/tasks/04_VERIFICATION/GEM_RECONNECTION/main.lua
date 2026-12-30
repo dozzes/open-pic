@@ -34,31 +34,31 @@
    Checks:
      - psi reaches 1 B0 di between t = 14/Wci and 19/Wci (the kinetic runs;
        calibrated, see below);
-     - the peak rate dpsi/dt (over 2/Wci) is 0.19 .. 0.30 B0 VA;
+     - the peak rate dpsi/dt (over 4/Wci) is 0.19 .. 0.30 B0 VA;
      - the rate normalised with B_up and V_A,up (means over |x'| < 1 di,
-       2 < |y'| < 4 di at the time of the peak) is 0.1 .. 0.25;
+       2 < |y'| < 4 di and the same 4/Wci) is 0.1 .. 0.25;
      - psi at t_end = 40/Wci is 2.9 .. 3.5 B0 di (saturation, Vlasov 3.2);
      - the quadrupole: <-Bz sign(x') sign(y')> over |x'| < 5 di,
        0.5 < |y'| < 3 di at the peak is > 0.04 B0, with the right sign in
-       at least 70 % of the cells (Bz averaged over the 2/Wci of the rate:
+       at least 70 % of the cells (Bz averaged over 2/Wci at the peak:
        in a single frame the share depends on the random seed, 68 .. 85 %);
      - no NaN, no lost particles.
 
    Non-ideal terms. With massless electrons Ohm's law breaks the frozen-in
    condition only through eta J, so the X line gets a localized static
    resistivity (reconnection.resistivity: alpha = 0.02 everywhere, a
-   gaussian bump alpha_X = 0.07 over 2 x 1 di at the X line, alpha = 1 in
+   gaussian bump alpha_X = 0.035 over 2 x 1 di at the X line, alpha = 1 in
    the four layers next to each wall).
 
    What the model predicts. alpha_X stands in for the electron physics and
-   sets the onset, so the onset is not a prediction: alpha_X = 0.07 is
-   chosen to reproduce the kinetic one. The rate and the saturated flux
-   barely depend on it (scan made before the U x B averaging on edges in
-   the engine, which moved psi = 1 from 16.4 to 15.4 at alpha_X = 0.07):
-      alpha_X                   0      0.05   0.07   0.1    0.3
-      t*Wci at psi = 1          36.3   18.1   16.4   14.1   9.1
-      peak dpsi/dt (B0 VA)      0.258  0.216  0.214  0.263  0.240
-   with psi(t_end) = 3.1 for alpha_X = 0.05 .. 0.3.
+   sets the onset, so the onset is not a prediction: alpha_X = 0.035 puts
+   the mean onset of six random seeds at the mean of the three published
+   ones (16.6/Wci). The rate barely depends on it (means over the six seeds):
+      alpha_X                   0.025  0.035  0.045  0.055  0.07
+      t*Wci at psi = 1          17.7   16.6   15.7   15.3   14.4
+      peak dpsi/dt (B0 VA)      0.242  0.237  0.233  0.232  0.234
+   One seed shifts the onset by +-0.35/Wci (standard deviation), so a
+   calibration on a single run is not enough.
 
    Grid damping. Without it the run blows up at t ~ 12 .. 32/Wci from a
    checkerboard in Bz at the sheet centre in the outflow (x' ~ +-3 .. 6 di,
@@ -71,14 +71,22 @@
    D lap^2 B with D = alpha_h VA h^3) damps the 1D Nyquist mode at
    16 alpha_h VA/h ~ 5 Wci and a k di = 1 mode at ~0.003 Wci.
 
-   Measured: psi = 1 B0 di at t = 15.3/Wci, peak dpsi/dt = 0.271 B0 VA,
-   normalised rate 0.20; psi(40) = 3.14 B0 di; quadrupole 0.047 B0, right
-   sign in 81 % of the cells. The onset depends on the random seed of the
-   ions: six other seeds gave psi = 1 at 13.97 .. 14.73/Wci (measured before
-   U x B was smoothed in the ion force), so the lower end of the window has
-   no margin at this alpha_X. The result depends little on alpha_h: at
-   alpha_X = 0.3 (same earlier scan), alpha_h = 0.05 and 0.2 gave peak rates
-   0.24 and 0.21 B0 VA and psi(t_end) = 3.17 and 3.03.
+   Measured: psi = 1 B0 di at t = 16.8/Wci, peak dpsi/dt = 0.224 B0 VA,
+   normalised rate 0.17; psi(40) = 3.08 B0 di; quadrupole 0.056 B0, right
+   sign in 79 % of the cells. Twelve other seeds, not used to choose alpha_X,
+   all pass: psi = 1 at 16.1 .. 17.1/Wci, peak rate 0.219 .. 0.245 B0 VA,
+   normalised 0.157 .. 0.187, psi(40) = 3.05 .. 3.11 B0 di, quadrupole
+   0.058 .. 0.075 B0 with 77 .. 92 % of the cells.
+
+   Why the rate is taken over 4/Wci. psi carries the noise of the particles,
+   and the check takes the largest slope. Over 2/Wci the noise raised it: at
+   alpha_X = 0.07 two seeds of twelve gave a normalised rate of 0.251 and
+   0.261, and the same runs give 0.15 .. 0.22 over 4/Wci. The fast phase
+   lasts ~5/Wci.
+
+   The result depends little on alpha_h: at alpha_X = 0.3, alpha_h = 0.05
+   and 0.2 gave peak rates 0.24 and 0.21 B0 VA over 2/Wci and psi(t_end) =
+   3.17 and 3.03 (measured before the U x B averaging in the engine).
 
    Parameters: h = 0.32 di, 82 x 42 x 6 nodes, 27 + 27 particles per cell
    (sheet and background, quiet start), tau = 0.025/Wci, field_substeps =
@@ -163,7 +171,7 @@ pic_parameters.grid_threshold   = GridThreshold.Min_Density
 pic_parameters.dens_cutoff      = 0.05*n0
 pic_parameters.field_substeps   = 8
 pic_parameters.Spitzer_Te_ref   = 0.0
-local ETA = { alpha = 0.02, alpha_x = 0.07, Lx_eta = 2.0, Ly_eta = 1.0, alpha_wall = 1.0, alpha_h = 0.1 }
+local ETA = { alpha = 0.02, alpha_x = 0.035, Lx_eta = 2.0, Ly_eta = 1.0, alpha_wall = 1.0, alpha_h = 0.1 }
 rx.resistivity(g, sp, ETA)
 plasma.set_scales(sp)
 
@@ -179,7 +187,7 @@ plasma.write_params("lua_params.txt", {
 })
 
 callbacks.install()
-local rec = rx.track(g, sp, { B0 = B0, n0 = n0, tau = tau, series = "gem_flux",
+local rec = rx.track(g, sp, { B0 = B0, n0 = n0, tau = tau, window = 4, series = "gem_flux",
                                callbacks = callbacks, verify = verify })
 callbacks.on_end(verify.at_last_step(function()
    rec.report{ t1 = { 14.0, 19.0 }, rate = { 0.19, 0.30 }, local_rate = { 0.1, 0.25 },

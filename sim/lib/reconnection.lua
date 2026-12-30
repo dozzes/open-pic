@@ -164,12 +164,17 @@ end
 
 --[[
    track(g, sp, o): o.B0, o.n0, o.tau, o.bz (guide field profile or nil),
-   o.callbacks (the callbacks module), o.verify (the verify module).
+   o.callbacks (the callbacks module), o.verify (the verify module),
+   o.window (length of the rate window in 1/Wci, even, 2 by default).
    Samples psi every 1/Wci into series_gem_flux.csv (o.series overrides
-   the name): t*Wci, psi/(B0 di), dpsi/dt/(B0 VA) (centred over 2/Wci),
-   quadrupole/B0, max |dBz|/B0. The peak rate keeps the quadrupole and
-   the upstream state (2 .. 4 di above and below the X line). The quadrupole
-   at the peak is that of Bz averaged over the 2/Wci of the rate (a sample
+   the name): t*Wci, psi/(B0 di), dpsi/dt/(B0 VA) (over the
+   window that ends at t), quadrupole/B0, max |dBz|/B0. The peak rate is the
+   largest one over a window; it keeps the upstream state (2 .. 4 di above
+   and below the X line, the mean of the samples of the same window) and the
+   quadrupole. A short window catches the particle noise of psi: the maximum
+   over 2/Wci is biased upwards when the rate itself is short-lived (GEM).
+   The quadrupole at the peak is that of Bz averaged over the 2/Wci around
+   the middle of the window (a sample
    every 0.1/Wci): in a single frame the particle noise alone moves the share
    of cells with the right sign by +-8 % from one random seed to another.
 ]]
@@ -179,9 +184,13 @@ function P.track(g, sp, o)
       { "t_Wci", "psi_B0di", "rate_B0VA", "quad_B0", "max_dBz_B0" })
    local rec = { t = { 0.0 }, psi = { P.flux(g, B0) }, peak = { rate = -1.0 } }
    local every = math.max(1, math.floor(1.0/(o.tau*sp.Wci) + 0.5))
-   -- sums of Bz over the current 1/Wci and the one before it
+   local W = o.window or 2
+   assert(W >= 2 and W % 2 == 0, "track: o.window must be even")
+   local up = {}
+   -- sums of Bz over each 1/Wci: now is the current one, done the W/2 + 1
+   -- latest complete ones, the newest first
    local function empty() return { n = 0 } end
-   local now, before = empty(), empty()
+   local now, done = empty(), {}
    local bz_every = math.max(1, math.floor(0.1/(o.tau*sp.Wci) + 0.5))
    local function add_bz()
       for i = 1, g.NX - 2 do
@@ -192,11 +201,12 @@ function P.track(g, sp, o)
       now.n = now.n + 1
    end
    local function mean_bz()
-      local map, n = {}, now.n + before.n
+      local a, b = done[W/2], done[W/2 + 1] or empty()
+      local map, n = {}, a.n + b.n
       for i = 1, g.NX - 2 do
          map[i] = {}
          for j = 1, g.NY - 2 do
-            map[i][j] = (now[i][j] + (before[i] and before[i][j] or 0.0))/n
+            map[i][j] = (a[i][j] + (b[i] and b[i][j] or 0.0))/n
          end
       end
       return map
@@ -205,21 +215,26 @@ function P.track(g, sp, o)
       local n = pic_parameters.current_time_step
       if n % bz_every == 0 or n % every == 0 then add_bz() end
       if n % every ~= 0 then return end
+      table.insert(done, 1, now)
+      done[W/2 + 2] = nil
+      now = empty()
       local t = n*o.tau*sp.Wci
       local p = P.flux(g, B0)
       table.insert(rec.t, t); table.insert(rec.psi, p)
       local q, _, bmax = P.quadrupole(g, B0, o.bz)
       local m = #rec.t
+      up[m] = { P.upstream(g, B0, n0, 2.0*g.di, 4.0*g.di) }
       local rate = 0.0
-      if m >= 3 then rate = (rec.psi[m] - rec.psi[m - 2])/(rec.t[m] - rec.t[m - 2]) end
+      if m > W then rate = (rec.psi[m] - rec.psi[m - W])/(rec.t[m] - rec.t[m - W]) end
       curve.add(t, p, rate, q, bmax)
       if p ~= p then rec.nan = true end
-      if rate > rec.peak.rate then
-         local bu, nu = P.upstream(g, B0, n0, 2.0*g.di, 4.0*g.di)
+      -- no window from t = 0: the density is not deposited yet
+      if m > W + 1 and rate > rec.peak.rate then
+         local bu, nu = 0.0, 0.0
+         for l = m - W, m do bu = bu + up[l][1]/(W + 1); nu = nu + up[l][2]/(W + 1) end
          local qm, good = P.quadrupole(g, B0, o.bz, mean_bz())
-         rec.peak = { rate = rate, t = rec.t[m - 1], q = qm, good = good, bu = bu, nu = nu }
+         rec.peak = { rate = rate, t = rec.t[m - W/2], q = qm, good = good, bu = bu, nu = nu }
       end
-      before, now = now, empty()
    end)
 
    -- time at which psi first reaches the level v (linear interpolation)
@@ -246,6 +261,7 @@ function P.track(g, sp, o)
       V.check_true("no NaN", not rec.nan)
       V.info(string.format("peak rate %.3f B0 VA at t*Wci = %.1f; upstream B = %.3f B0, n = %.3f n0",
          pk.rate, pk.t or -1, pk.bu or 0, pk.nu or 0))
+      V.info(string.format("rate and upstream state over %d/Wci", W))
       local lr = (pk.bu and pk.bu > 0) and pk.rate/(pk.bu*pk.bu/math.sqrt(pk.nu)) or 0.0
       local p = c.previous
       if p then
