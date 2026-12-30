@@ -12,16 +12,16 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Plasma Storms: animated gallery of plasma simulations made with Open-PIC, a 3D plasma code, in English, Russian and Armenian. The main page tells what Open-PIC is and what Open-PIC 3 will add; each case has its own page: a planet's magnetosphere forming in the solar wind, a moon's wake, exploding plasma clouds, a magnetic nozzle, an artificial comet, colliding clouds, a jet, a shock, Kelvin-Helmholtz vortices, turbulence and magnetic reconnection. Each picture plays, can be scrubbed through time, and shows values under the pointer.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&family=Golos+Text:wght@400;500;700&family=Noto+Sans+Armenian:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Noto+Serif+Display:wght@500;600&family=Noto+Sans+Armenian:wght@400;500;600;700&family=Noto+Serif+Armenian:wght@500;600&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
-html{--ff:"Familjen Grotesk","Segoe UI",system-ui,sans-serif}html:lang(ru){--ff:"Golos Text","Segoe UI",system-ui,sans-serif}html:lang(ru) body,html:lang(hy) body{font-size:16px}html:lang(ru) h1,html:lang(hy) h1{font-size:clamp(26px,3.1vw,40px);line-height:1.15}html:lang(hy){--ff:"Noto Sans Armenian","Golos Text","Segoe UI",system-ui,sans-serif}
+html{--ff:"Manrope","Noto Sans Armenian","Segoe UI",system-ui,sans-serif;--fd:"Noto Serif Display","Noto Serif Armenian",Georgia,serif}
 :root{--g:#06181c;--i:#eef5ee;--a:#ff7a63}
-[data-th=wind]{--g:#06181c;--i:#eef5ee;--a:#ff7a63;--s:#0b252a}
-[data-th=clash]{--g:#1c0b14;--i:#fbeee4;--a:#ff9468;--s:#2a121e}
-[data-th=comet]{--g:#0c1030;--i:#eef1ff;--a:#e6f56a;--s:#151b45}
-[data-th=turb]{--g:#f1eee8;--i:#1d1a17;--a:#b3261e;--s:#e4dfd5}
-[data-th=rec]{--g:#edefec;--i:#17201b;--a:#9a3412;--s:#dce1dc}
+[data-th=wind]{--g:#06141a;--i:#edf5f2;--a:#ff9a80;--s:#0d2229}
+[data-th=clash]{--g:#170a12;--i:#fbf0ea;--a:#ffa27a;--s:#26111c}
+[data-th=comet]{--g:#0a0a1c;--i:#f1eefb;--a:#ffae80;--s:#15142e}
+[data-th=turb]{--g:#f8f7f4;--i:#1d1a17;--a:#b3261e;--s:#eceae4}
+[data-th=rec]{--g:#f5f7f5;--i:#17201b;--a:#9a3412;--s:#e6ebe7}
 body{margin:0;background:var(--g);color:var(--i);font:17px/1.55 var(--ff);display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 aside{background:var(--s);position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 16px 32px}
 aside>a{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--i);text-decoration:none;padding:0 12px;margin-bottom:18px}
@@ -34,7 +34,7 @@ aside li a[aria-current]{background:var(--i);color:var(--g);font-weight:500}
 .made{font-size:14px;line-height:1.4;margin:0 0 12px}.made a{color:inherit;font-weight:500;text-underline-offset:3px}aside .made{padding:0 12px;margin:6px 0 14px}aside .made{font-size:16px;font-weight:500}aside .made a{font-weight:700}.nb{white-space:nowrap}html:lang(hy) aside .made{font-size:14.5px;padding-right:0}.made,.credit b{text-wrap:balance}
 .credit{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 30px;padding:0 0 18px;border-bottom:2px solid var(--i)}.credit p{margin:0;max-width:none}.credit b{display:block;font-size:22px;line-height:1.3;font-weight:700}.credit b a{color:inherit;text-underline-offset:4px}.credit p>span{font-size:15px}.credit .get{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;background:var(--i);color:var(--g);font-weight:500;text-decoration:none;white-space:nowrap}.credit .get:hover{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:860px){.credit b{font-size:19px}}
-.langs{display:grid;grid-template-columns:repeat(3,1fr);margin:0 12px 10px;border:1px solid var(--i);border-radius:4px;overflow:hidden;font-family:"Golos Text","Noto Sans Armenian","Segoe UI",system-ui,sans-serif}.langs a{display:flex;align-items:center;justify-content:center;min-height:34px;color:var(--i);font-size:13px;line-height:1;text-decoration:none;white-space:nowrap}.langs a+a{border-left:1px solid var(--i)}.langs a:hover{text-decoration:underline;text-underline-offset:3px}.langs a:focus-visible{outline-offset:-3px}.langs a[aria-current]{background:var(--i);color:var(--g);font-weight:500}
+.langs{display:grid;grid-template-columns:repeat(3,1fr);margin:0 12px 10px;border:1px solid var(--i);border-radius:4px;overflow:hidden;font-family:var(--ff)}.langs a{display:flex;align-items:center;justify-content:center;min-height:34px;color:var(--i);font-size:13px;line-height:1;text-decoration:none;white-space:nowrap}.langs a+a{border-left:1px solid var(--i)}.langs a:hover{text-decoration:underline;text-underline-offset:3px}.langs a:focus-visible{outline-offset:-3px}.langs a[aria-current]{background:var(--i);color:var(--g);font-weight:500}
 aside{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--i) 35%,transparent) transparent}
 .about a{color:inherit;text-underline-offset:3px}
 .key i.cross{width:20px;height:20px;border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke-linecap='round'%3E%3Cpath d='M4 4l12 12M4 16L16 4' stroke='%23fff' stroke-width='6.5'/%3E%3Cpath d='M4 4l12 12M4 16L16 4' stroke='%23e8001c' stroke-width='3.8'/%3E%3C/svg%3E")}
@@ -93,7 +93,7 @@ aside details{margin-top:18px;border-top:2px solid var(--i)}aside summary{cursor
 .scene{position:relative;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;perspective:1500px;display:grid;place-items:center}.scene:active{cursor:grabbing}
 .cube{position:relative;transform-style:preserve-3d;will-change:transform}.cube>*{position:absolute;left:50%;top:50%}.cube>i{border:1.5px solid color-mix(in srgb,var(--i) 60%,transparent)}.cube canvas{display:block;backface-visibility:visible}
 .in3d{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px 40px;align-items:center;margin-top:32px;background:var(--s);padding:20px 28px}.in3d h2{margin:0 0 12px}.in3d p{margin:0;max-width:46ch}
-.home h1{font-size:clamp(42px,5.6vw,84px)!important;line-height:1!important;max-width:none}html:lang(ru) .home h1,html:lang(hy) .home h1{font-size:clamp(40px,3.9vw,68px)!important}.home h2{font-size:clamp(28px,3vw,42px);line-height:1.1;margin:0 0 14px;max-width:26ch;text-wrap:balance}
+.home h2{font-size:clamp(28px,3vw,42px);line-height:1.1;margin:0 0 14px;max-width:26ch;text-wrap:balance}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);gap:12px 28px;align-items:center;min-height:min(680px,82vh)}.hero .lead{margin:20px 0 22px;font-size:19px;line-height:1.5}
 .hero figcaption{margin:0;text-align:center;font-size:14px}
 .act{display:flex;flex-wrap:wrap;gap:12px}.act a,.act button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border:1.5px solid var(--i);border-radius:4px;color:var(--i);font-weight:500;text-decoration:none}.act a.on{background:var(--a);border-color:var(--a);color:var(--g)}.act a:hover{text-decoration:underline;text-underline-offset:3px}
@@ -105,6 +105,33 @@ aside details{margin-top:18px;border-top:2px solid var(--i)}aside summary{cursor
 .home .facts{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:28px}
 @media(max-width:1180px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.tiles,.adv,.home .facts{grid-template-columns:repeat(2,minmax(0,1fr))}.in3d{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.tiles,.adv{grid-template-columns:minmax(0,1fr)}.in3d{padding:16px}}
+
+/* look: serif titles, a dark menu on every page, thin rules, a picture wall */
+body{font-size:16.5px;line-height:1.6}
+aside{--g:#0d0d20;--s:#0d0d20;--i:#edeaf8;--a:#ffae80;color:var(--i);border-right:1px solid rgba(255,255,255,.08)}
+h1,.home h2,.about h2,.in3d h2,.facts strong,main>h2,aside .top a{font-family:var(--fd);font-weight:500;letter-spacing:-.005em}
+h1{font-size:clamp(30px,3.4vw,48px);line-height:1.14;max-width:27ch}
+main>h2,.about h2,.in3d h2{font-size:30px}.lead{font-size:18px}
+aside .top a{font-size:28px;line-height:1.15;font-weight:600}
+aside h2{font-size:15px;font-weight:600;margin:22px 0 4px}aside li a{font-size:15.5px;border-radius:8px}aside li a[aria-current]{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
+aside .made,html:lang(hy) aside .made{font-size:14.5px;line-height:1.5}
+aside details{border-top:1px solid rgba(255,255,255,.16)}aside summary{font-size:17px}.langs{border-color:rgba(255,255,255,.3);border-radius:8px}.langs a+a{border-color:rgba(255,255,255,.3)}
+.credit{border-bottom:1px solid color-mix(in srgb,var(--i) 22%,transparent)}.credit b{font-size:18px;font-weight:600}.credit .get,button,.act a,.act button{border-radius:999px;font-weight:600}
+.facts div{border-top:1px solid color-mix(in srgb,var(--i) 30%,transparent);padding-top:14px}.facts strong{font-size:clamp(36px,3.6vw,52px);margin-bottom:4px}
+.view canvas{border-radius:6px}.in3d,.home pre,.next3{border-radius:16px}.tag{font-weight:600}dt{font-weight:600}
+body[data-k=home]{background:radial-gradient(1000px 640px at 70% 330px,#5a1a63 0,#28114a 45%,transparent 100%) no-repeat,var(--g)}
+.home h1{font-size:clamp(50px,6.4vw,104px);line-height:.98;max-width:none}html:lang(ru) .home h1{font-size:clamp(46px,4.2vw,70px)}html:lang(hy) .home h1{font-size:clamp(38px,3.6vw,60px);line-height:1.1}
+.home h2{font-size:clamp(34px,4vw,56px);line-height:1.08}
+.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}.hero figcaption{color:color-mix(in srgb,var(--i) 82%,transparent)}
+.tiles{gap:14px}.tiles a{position:relative;overflow:hidden;border-radius:14px;aspect-ratio:1.15;color:#fff;background:#050412}.tiles canvas{width:100%;height:88%;aspect-ratio:auto;transition:transform .5s}.tiles a:hover canvas{transform:scale(1.04)}
+.tiles div{position:absolute;inset:auto 0 0;padding:64px 20px 16px;background:linear-gradient(transparent,rgba(5,4,18,.8) 50%,#050412 72%)}.tiles b{margin:0;font-size:19px}.tiles span{font-size:14.5px}
+.tiles.big a:first-child{grid-area:span 2/span 2;aspect-ratio:auto}.tiles.big a:first-child canvas{height:100%}.tiles.big a:first-child b{font:500 34px/1.15 var(--fd)}.tiles.big a:first-child span{font-size:16px}
+.adv h3{font-size:19px;font-weight:700}.home pre{border:1px solid color-mix(in srgb,var(--i) 12%,transparent)}
+.next3{background:linear-gradient(115deg,#33106b,#7c1c78 55%,#b8325f);color:#fff}.next3 .adv h3,.next3 .act a{color:#fff}.next3 .act a{border-color:#fff}.next3 :focus-visible{outline-color:#fff}
+@media(max-width:1180px){.hero{grid-template-columns:minmax(0,1fr)}.tiles a:last-child,.tiles.big a:first-child{grid-area:auto/span 2;aspect-ratio:2}html:lang(ru) .home h1,html:lang(hy) .home h1{font-size:clamp(38px,8vw,72px)}}
+@media(max-width:560px){.tiles a:last-child,.tiles.big a:first-child{grid-area:auto;aspect-ratio:4/3}}
+@media(max-width:860px){aside .top a{font-size:24px}main>h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.tiles canvas{transition:none}}
 </style></head><body data-th="wind">
 <aside id="side"><div class="top"><a id="home" href="#home">Plasma Storms</a><button id="menu" aria-expanded="false" aria-controls="nav">Cases</button></div><p class="made" id="made"></p><div class="langs" id="langs" role="group"></div><nav id="nav" aria-label="Cases"></nav></aside>
 <main id="main"></main>
@@ -172,14 +199,14 @@ const drawMap=(v,cv,d,f)=>{const q=geo(v,d),n=q.nx*q.ny;fit(cv,w=>w*(q.ny-1)/(q.
  if(v.lines&&SHOW.lines){const L=d.L[v.lines],k=Math.round(f),e=L.off[k+1],a=L.a,st=LINE[P.p.th],s=W/1000;
   for(const pass of[2,0,1])for(let i=L.off[k];i<e;){const ty=a[i]/1000|0,m=a[i]%1000;i++;if(ty===pass){g.beginPath();for(let j=0;j<m;j++)g[j?'lineTo':'moveTo'](a[i+2*j]/20000*W,H-a[i+2*j+1]/20000*H);
    const lw=Math.max(1.1*u,[1.8,2.1,1.3][ty]*s);g.lineWidth=lw+1.6*u;g.strokeStyle=HALO[P.p.th];g.stroke();g.lineWidth=lw;g.strokeStyle=st[ty];g.stroke()}i+=2*m}}
- const A=d.V?.[v.g];if(A&&SHOW.vel){const n=A.nx*A.ny,vx=at(A.vx.b,n,f),vy=at(A.vy.b,n,f),sx=W/(q.u[1]-q.u[0]),st=A.h*sx<11*u?2:1,k=A.h*st*sx*.82/A.ref,th=Math.min(1,Math.max(.6,A.h*st*sx/u/22));v._len=A.key*k/u;
+ const A=d.V?.[v.g];if(A&&SHOW.vel&&!P.clean){const n=A.nx*A.ny,vx=at(A.vx.b,n,f),vy=at(A.vy.b,n,f),sx=W/(q.u[1]-q.u[0]),st=A.h*sx<11*u?2:1,k=A.h*st*sx*.82/A.ref,th=Math.min(1,Math.max(.6,A.h*st*sx/u/22));v._len=A.key*k/u;
   for(let j=0;j<A.ny;j+=st)for(let i=0;i<A.nx;i+=st){const x=A.x+i*A.h,y=A.y+j*A.h;if((v.disc||[]).some(b=>Math.hypot(x-b[0],y-b[1])<b[2]*1.15))continue;
    const a=phys(A.vx,vx[j*A.nx+i]),b=phys(A.vy,vy[j*A.nx+i]),m=Math.hypot(a,b),l=m*k;if(l<4.5*u*th)continue;
    arrow(g,(x-q.u[0])*sx,H-(y-q.v[0])*sx,Math.atan2(-b,a),l,u*th*Math.min(1.25,Math.max(.85,W/u/700)),v.ramp!=='turb'&&v.ramp!=='rec')}}
  for(const b of v.disc||[]){const sx=W/(q.u[1]-q.u[0]),X=(b[0]-q.u[0])*sx,Y=H-(b[1]-q.v[0])*sx,r=b[2]*sx,s=g.createRadialGradient(X-r*.5,Y-r*.35,r*.1,X,Y,r*1.05),c=P.p.th==='clash'?['#fbeee4','#b9a49b','#5c4038']:['#eef5ee','#8fa9a6','#1c3a3e'];s.addColorStop(0,c[0]);s.addColorStop(.55,c[1]);s.addColorStop(1,c[2]);g.fillStyle=s;g.beginPath();g.arc(X,Y,r,0,7);g.fill()}
  if(SHOW.rec){g.textAlign='left';crosses(v,g,d,f,W,H,u)}};
 // red crosses where field lines are cut: tracks [first frame, positions], faded in and out
-const crosses=(v,g,d,f,W,H,u)=>{const q=geo(v,d),sx=W/(q.u[1]-q.u[0]),lt=P.p.th==='rec'||P.p.th==='turb',ink=lt?'#17201b':'#fff',ha=lt?'rgba(255,255,255,.85)':'rgba(6,10,30,.8)',tag=W/u>620;
+const crosses=(v,g,d,f,W,H,u)=>{const q=geo(v,d),sx=W/(q.u[1]-q.u[0]),lt=P.p.th==='rec'||P.p.th==='turb',ink=lt?'#17201b':'#fff',ha=lt?'rgba(255,255,255,.85)':'rgba(6,10,30,.8)',tag=W/u>620&&!P.clean;
  for(const[k0,p]of d.X||[]){const e=f-k0,n=p.length-1;if(e<0||e>n)continue;const i=Math.min(n,e|0),m=p[Math.min(n,i+1)],w=e-i,x=(p[i][0]+(m[0]-p[i][0])*w-q.u[0])*sx,y=H-(p[i][1]+(m[1]-p[i][1])*w-q.v[0])*sx;
   const al=Math.min(1,k0?.2+e/3:1,k0+n>=P.n?1:.2+(n-e)/3),r=7.5*u;
   g.globalAlpha=al;for(const[lw,c]of[[7,'#fff'],[3.8,'#e8001c']]){g.lineWidth=lw*u;g.strokeStyle=c;g.beginPath();g.moveTo(x-r,y-r);g.lineTo(x+r,y+r);g.moveTo(x-r,y+r);g.lineTo(x+r,y-r);g.stroke()}
@@ -233,7 +260,7 @@ const legend=(v,d)=>{const s=[];if(v.k==='map');else if(v.k==='two')v.names.forE
  else if(v.k!=='two'){const C=colors(v);v.names.forEach((n,i)=>s.push(`<span><i class="${v.dash?.[i]?'dash':''}" style="${v.dash?.[i]?'border-color':'background'}:${C[i]}"></i>${n}</span>`));if(v.ref)s.push(`<span><i class="dash"></i>${T('independent fluid solver')}</span>`);if(v.lab)s.push(`<span>${v.lab}</span>`)}
  const A=(v.k==='map'||v.k==='two')&&d.V?.[v.g];if(A)s.push(`<span class="vk"><canvas></canvas>${T(A.of||'ion velocity')}, ${dc(A.key)} ${T('× Alfvén speed')}</span>`);
  return s.length?`<div class="key">${s.join('')}</div>`:''};
-const show=async(k,keep)=>{const p=tp(M.pages[k]),m=$('main'),L=lang;P=null;document.body.dataset.th=p?p.th:k==='home'?'comet':'wind';document.title=(p?p.nav:k==='home'?T('Plasma Storms'):T('About these simulations'))+' · '+T('Simulated with Open-PIC');
+const show=async(k,keep)=>{const p=tp(M.pages[k]),m=$('main'),L=lang;P=null;document.body.dataset.th=p?p.th:'comet';document.body.dataset.k=k;document.title=(p?p.nav:k==='home'?T('Plasma Storms'):T('About these simulations'))+' · '+T('Simulated with Open-PIC');
  for(const a of $('langs').children)a.href=`#${a.lang}/${k}`;
  for(const a of document.querySelectorAll('#nav a'))a.dataset.k===k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');
  const na=$('nav').querySelector('[aria-current]'),sd=$('nav').closest('aside');const dt=na?.closest('details');if(dt)dt.open=true;if(na&&sd){const y=na.getBoundingClientRect(),z=sd.getBoundingClientRect();if(sd.scrollHeight>sd.clientHeight+1&&(y.top<z.top+20||y.bottom>z.bottom-20))sd.scrollTop+=y.top-z.top-z.height/2}
@@ -285,12 +312,12 @@ loading.lattice{ group = "cloud", dens = 5.0*n0, d = h/3, keep = inside,
                  v = loading.radial_velocity(V, R, c, c, c) }`;
 const home=m=>{const L=lang,id=P0={},items=[],st={k:'home',p:{th:'comet'},f:calm?.45:0,n:1,on:!calm,hold:0},all=M.nav.reduce((a,g)=>a+g[1].length,0),r=el('div','home');
  const adv=a=>`<div class="adv">${a.map(([h,t])=>`<div><h3>${T(h)}</h3><p>${T(t)}</p></div>`).join('')}</div>`;
- const tile=(k,i,t)=>{const p=tp(M.pages[k]),a=el('a','',`<canvas data-th="${p.th}"></canvas><b>${p.nav}</b><span>${p.h}</span>`);a.href=`#${lang}/${k}`;const c=a.firstChild;c.setAttribute('role','img');c.setAttribute('aria-label',p.nav+', '+T('animated'));items.push({k,p,c,v:p.views[i],F:4});return a};
- const tiles=q=>{const t=el('div','tiles');t.append(...q.map(([k,i])=>tile(k,i)));return t},sec=(c,h)=>{const s=el('section',c,h);r.append(s);return s};
+ const tile=(k,i,t)=>{const p=tp(M.pages[k]),a=el('a','',`<canvas data-th="${p.th}"></canvas><div><b>${p.nav}</b><span>${p.h}</span></div>`);a.href=`#${lang}/${k}`;const c=a.firstChild;c.setAttribute('role','img');c.setAttribute('aria-label',p.nav+', '+T('animated'));items.push({k,p,c,v:p.views[i],F:items.length>2?4:8});return a};
+ const tiles=q=>{const t=el('div',q.length>3?'tiles big':'tiles');t.append(...q.map(([k,i])=>tile(k,i)));return t},sec=(c,h)=>{const s=el('section',c,h);r.append(s);return s};
  const he=el('div','hero'),p=tp(M.pages.comet),q=el('canvas'),v=el('canvas');
  he.append(el('div','',`<h1 tabindex="-1">${T('Plasma Storms')}</h1><p class="lead">${link('Clouds explode, jets collide, planets stand up to the solar wind. Everything here is computed with <a>Open-PIC</a>, a free 3D plasma code that you can run yourself.',HOME)}</p><div class="act"><a class="on" href="#${lang}/${M.nav[0][1][0][0]}">${T('Watch the simulations')}</a><a href="${HOME}" target="_blank" rel="noopener">${T('Get Open-PIC')}</a></div>`));
  const fg=el('figure');fg.append(scene(p.cells,[[q,'h'],[v,'v']]),el('figcaption','',`<a href="#${lang}/comet" style="color:inherit">${p.nav}</a>: ${T('upright slice shows plasma density, the lying one magnetic field strength. Drag to turn the box.')} `));const pb=el('button','',T('Pause'));fg.lastChild.append(el('div','act'));fg.lastChild.lastChild.style.cssText='justify-content:center;margin-top:10px';fg.lastChild.lastChild.append(pb);pb.onclick=()=>{st.on=!st.on;pb.textContent=T(st.on?'Pause':'Play')};if(calm)pb.textContent=T('Play');he.append(fg);r.append(he);
- items.push({k:'comet',p,c:q,v:p.views.find(v=>v.g==='q'),F:8,now:1},{k:'comet',p,c:v,v:p.views.find(v=>v.g==='p'),F:8,now:1});
+ items.unshift({k:'comet',p,c:q,v:p.views.find(v=>v.g==='q'),F:8,now:1},{k:'comet',p,c:v,v:p.views.find(v=>v.g==='p'),F:8,now:1});
  const w=sec('',`<h2>${T('Watch plasma at work')}</h2><p>${T('Thirteen demonstrations show what happens in space and in the laboratory. Point at a picture on a case page to read values, drag the slider to move through time.')}</p>`);w.append(tiles([['magnetosphere',0],['nozzle',0],['headon',0],['two_species',0],['jet',0],['kh',0]]));
  sec('',`<h2>${T('What is Open-PIC?')}</h2><p>${link('<a>Open-PIC</a> is a program that computes how plasma, a gas of charged particles, moves together with its magnetic field. Its method is called hybrid particle-in-cell: ions are particles, while the much lighter electrons are treated as a fluid.',HOME)}</p><p>${T('This makes it possible to follow a whole planet’s surroundings or an exploding cloud on one computer and still see how separate ions behave. What happens on the tiny scales of electrons is left out.')}</p>${adv(FE)}<pre>${LUA}</pre><p class="src">${T('From the example in the instructions: these lines create an exploding ball of plasma.')}</p>`);
  const c=sec('',`<h2>${T('Compared with theory')}</h2><p>${T('Another 32 cases verify the code: waves, shocks, instabilities, turbulence and magnetic reconnection. Most of these problems need only one or two directions, so the same 3D code runs them in a thin box. Each page shows the computed number next to the expected one.')}</p>`);c.append(tiles([['orszag_tang',0],['kh_pairing',0],['gem',0]]));
@@ -300,7 +327,7 @@ const home=m=>{const L=lang,id=P0={},items=[],st={k:'home',p:{th:'comet'},f:calm
  const load=async i=>{if(i.d)return;try{const D=await loadCase(i.k);if(P!==st)return;i.d=D[i.v.d]||Object.values(D)[0];i.n=i.d.t.length-1;st.draw()}catch{}};
  const io=new IntersectionObserver(e=>{for(const x of e){const i=items.find(i=>i.c===x.target);i.vis=x.isIntersecting;if(i.vis)load(i)}if(P!==st)io.disconnect()},{rootMargin:'150px'});for(const i of items)if(i.now){i.vis=1;load(i)}else io.observe(i.c);
  const hv=new IntersectionObserver(e=>{for(const i of items)if(i.now)i.vis=e.at(-1).isIntersecting});hv.observe(fg);
- st.draw=()=>{for(const i of items)if(i.d&&i.vis&&i.c.clientWidth){P={k:i.k,p:i.p,n:i.n,host:i.c.dataset.th?i.c:null};F=i.F;try{drawMap(i.v,i.c,i.d,Math.min(i.n,st.f*i.n))}finally{P=st;F=12}}}};
+ st.draw=()=>{for(const i of items)if(i.d&&i.vis&&i.c.clientWidth){P={k:i.k,p:i.p,n:i.n,clean:1,host:i.c.dataset.th?i.c:null};F=i.F;try{drawMap(i.v,i.c,i.d,Math.min(i.n,st.f*i.n))}finally{P=st;F=12}}}};
 let last=0;const tick=now=>{const dt=Math.min(.1,(now-last)/1000);if(now-last>30){last=now;const p=P;if(p?.draw&&p.on&&!document.hidden){if(p.f>=p.n){p.hold+=dt;if(p.hold>1.6){p.f=0;p.hold=0;p.draw()}}else{p.f=Math.min(p.n,p.f+dt*p.n/13);p.draw()}}}for(const s of SC)s.turn(now);requestAnimationFrame(tick)};requestAnimationFrame(tick);
 new ResizeObserver(()=>requestAnimationFrame(()=>{for(const s of SC)s.size();P?.draw?.()})).observe($('main'));
 const ABOUT=[["lead", "Every picture here is computed, not drawn. They come from <a>Open-PIC</a>, a hybrid particle-in-cell code: ions are followed one by one as particles, electrons are treated as a fluid that keeps the plasma neutral."], ["h2", "Try it yourself"], ["p", "Open-PIC is free and open source, and runs on Windows and Linux, from a laptop to a cluster node. Each case here is a script that comes with the code, so you can run it, change it and see what happens. Code, instructions and all the cases: <a>github.com/dozzes/open-pic</a>."], ["h2", "Units"], ["p", "Lengths are in ion inertial lengths, dᵢ, the scale below which ions stop moving with the magnetic field. Times are in 1/Ω, where Ω is the ion gyrofrequency: an ion circles the field once in 2π units. Speeds are compared with the Alfvén speed, at which magnetic waves travel through the plasma."], ["h2", "Reading the pictures"], ["p", "Each picture is a flat slice through the box. Colours are smoothed between grid cells and the animation blends neighbouring saved moments. Field lines are traced within the slice, so the part of the field pointing out of it is not shown. Point at a picture to read the value there; drag the slider to move through time. Arrows show the velocity of the plasma, averaged over small blocks; the longer the arrow, the faster the flow."], ["p", "Red crosses mark the places where field lines are cut and joined to each other. There the magnetic field in the slice drops to zero between lines running in opposite directions, and the electric field at that point shows that lines are being cut at that moment."], ["h2", "Tests of the code"], ["p", "32 of the 45 cases exist to check the code: each compares the run with a formula, or with a separate program. Many are one-dimensional, so they are drawn as moving curves rather than pictures. In these runs the numbers under the animation are the result, and the page gives the expected value next to them."]];
