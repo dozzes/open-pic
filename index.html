@@ -12,16 +12,17 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="Plasma Storms: animated gallery of plasma simulations made with Open-PIC, a 3D plasma code, in English, Russian and Armenian. The main page tells what Open-PIC is and what Open-PIC 3 will add; each case has its own page: a planet's magnetosphere forming in the solar wind, a moon's wake, exploding plasma clouds, a magnetic nozzle, an artificial comet, colliding clouds, a jet, a shock, Kelvin-Helmholtz vortices, turbulence and magnetic reconnection. Each picture plays, can be scrubbed through time, and shows values under the pointer.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Noto+Serif+Display:wght@500;600&family=Noto+Sans+Armenian:wght@400;500;600;700&family=Noto+Serif+Armenian:wght@500;600&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@300..700&family=Noto+Sans+Armenian:wght@300..700&display=swap">
 <style>
 *{box-sizing:border-box;min-width:0}
-html{--ff:"Manrope","Noto Sans Armenian","Segoe UI",system-ui,sans-serif;--fd:"Noto Serif Display","Noto Serif Armenian",Georgia,serif}
+html{--ff:"Geologica","Noto Sans Armenian","Segoe UI",system-ui,sans-serif;--fd:var(--ff)}
 :root{--g:#06181c;--i:#eef5ee;--a:#ff7a63}
-[data-th=wind]{--g:#06141a;--i:#edf5f2;--a:#ff9a80;--s:#0d2229}
-[data-th=clash]{--g:#170a12;--i:#fbf0ea;--a:#ffa27a;--s:#26111c}
-[data-th=comet]{--g:#0a0a1c;--i:#f1eefb;--a:#ffae80;--s:#15142e}
-[data-th=turb]{--g:#f8f7f4;--i:#1d1a17;--a:#b3261e;--s:#eceae4}
-[data-th=rec]{--g:#f5f7f5;--i:#17201b;--a:#9a3412;--s:#e6ebe7}
+[data-th=wind]{--g:#0b0b0d;--i:#f3f2ee;--a:#ffc24d;--s:#17171a}
+[data-th=clash]{--g:#0b0b0d;--i:#f3f2ee;--a:#ffc24d;--s:#17171a}
+[data-th=comet]{--g:#0b0b0d;--i:#f3f2ee;--a:#ffc24d;--s:#17171a}
+[data-th=turb]{--g:#f5f5f3;--i:#161618;--a:#a32a12;--s:#e9e9e6}
+[data-th=rec]{--g:#f5f5f3;--i:#161618;--a:#a32a12;--s:#e9e9e6}
 body{margin:0;background:var(--g);color:var(--i);font:17px/1.55 var(--ff);display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
 aside{background:var(--s);position:sticky;top:0;height:100vh;overflow-y:auto;padding:28px 16px 32px}
 aside>a{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em;color:var(--i);text-decoration:none;padding:0 12px;margin-bottom:18px}
@@ -106,32 +107,41 @@ aside details{margin-top:18px;border-top:2px solid var(--i)}aside summary{cursor
 @media(max-width:1180px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.tiles,.adv,.home .facts{grid-template-columns:repeat(2,minmax(0,1fr))}.in3d{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.tiles,.adv{grid-template-columns:minmax(0,1fr)}.in3d{padding:16px}}
 
-/* look: serif titles, a dark menu on every page, thin rules, a picture wall */
-body{font-size:16.5px;line-height:1.6}
-aside{--g:#0d0d20;--s:#0d0d20;--i:#edeaf8;--a:#ffae80;color:var(--i);border-right:1px solid rgba(255,255,255,.08)}
-h1,.home h2,.about h2,.in3d h2,.facts strong,main>h2,aside .top a{font-family:var(--fd);font-weight:500;letter-spacing:-.005em}
-h1{font-size:clamp(30px,3.4vw,48px);line-height:1.14;max-width:27ch}
-main>h2,.about h2,.in3d h2{font-size:30px}.lead{font-size:18px}
-aside .top a{font-size:28px;line-height:1.15;font-weight:600}
-aside h2{font-size:15px;font-weight:600;margin:22px 0 4px}aside li a{font-size:15.5px;border-radius:8px}aside li a[aria-current]{background:rgba(255,255,255,.14);color:#fff;font-weight:600}
-aside .made,html:lang(hy) aside .made{font-size:14.5px;line-height:1.5}
-aside details{border-top:1px solid rgba(255,255,255,.16)}aside summary{font-size:17px}.langs{border-color:rgba(255,255,255,.3);border-radius:8px}.langs a+a{border-color:rgba(255,255,255,.3)}
-.credit{border-bottom:1px solid color-mix(in srgb,var(--i) 22%,transparent)}.credit b{font-size:18px;font-weight:600}.credit .get,button,.act a,.act button{border-radius:999px;font-weight:600}
-.facts div{border-top:1px solid color-mix(in srgb,var(--i) 30%,transparent);padding-top:14px}.facts strong{font-size:clamp(36px,3.6vw,52px);margin-bottom:4px}
-.view canvas{border-radius:6px}.in3d,.home pre,.next3{border-radius:16px}.tag{font-weight:600}dt{font-weight:600}
-body[data-k=home]{background:radial-gradient(1000px 640px at 70% 330px,#5a1a63 0,#28114a 45%,transparent 100%) no-repeat,var(--g)}
-.home h1{font-size:clamp(50px,6.4vw,104px);line-height:.98;max-width:none}html:lang(ru) .home h1{font-size:clamp(46px,4.2vw,70px)}html:lang(hy) .home h1{font-size:clamp(38px,3.6vw,60px);line-height:1.1}
-.home h2{font-size:clamp(34px,4vw,56px);line-height:1.08}
-.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}.hero figcaption{color:color-mix(in srgb,var(--i) 82%,transparent)}
-.tiles{gap:14px}.tiles a{position:relative;overflow:hidden;border-radius:14px;aspect-ratio:1.15;color:#fff;background:#050412}.tiles canvas{width:100%;height:88%;aspect-ratio:auto;transition:transform .5s}.tiles a:hover canvas{transform:scale(1.04)}
-.tiles div{position:absolute;inset:auto 0 0;padding:64px 20px 16px;background:linear-gradient(transparent,rgba(5,4,18,.8) 50%,#050412 72%)}.tiles b{margin:0;font-size:19px}.tiles span{font-size:14.5px}
-.tiles.big a:first-child{grid-area:span 2/span 2;aspect-ratio:auto}.tiles.big a:first-child canvas{height:100%}.tiles.big a:first-child b{font:500 34px/1.15 var(--fd)}.tiles.big a:first-child span{font-size:16px}
-.adv h3{font-size:19px;font-weight:700}.home pre{border:1px solid color-mix(in srgb,var(--i) 12%,transparent)}
-.next3{background:linear-gradient(115deg,#33106b,#7c1c78 55%,#b8325f);color:#fff}.next3 .adv h3,.next3 .act a{color:#fff}.next3 .act a{border-color:#fff}.next3 :focus-visible{outline-color:#fff}
-@media(max-width:1180px){.hero{grid-template-columns:minmax(0,1fr)}.tiles a:last-child,.tiles.big a:first-child{grid-area:auto/span 2;aspect-ratio:2}html:lang(ru) .home h1,html:lang(hy) .home h1{font-size:clamp(38px,8vw,72px)}}
-@media(max-width:560px){.tiles a:last-child,.tiles.big a:first-child{grid-area:auto;aspect-ratio:4/3}}
-@media(max-width:860px){aside .top a{font-size:24px}main>h2{font-size:26px}}
-@media(prefers-reduced-motion:reduce){.tiles canvas{transition:none}}
+/* look: a black exhibition room; one typeface, a strict grid, thin rules; colour belongs to the pictures */
+html{--m:color-mix(in srgb,var(--i) 74%,var(--g));--r:color-mix(in srgb,var(--i) 24%,var(--g))}
+body{--m:color-mix(in srgb,var(--i) 74%,var(--g));--r:color-mix(in srgb,var(--i) 24%,var(--g));font-size:16.5px;line-height:1.6;font-weight:350}
+p,dd,li{text-wrap:pretty}
+aside{--g:#0b0b0d;--s:#0b0b0d;--i:#f3f2ee;--a:#ffc24d;--m:#b6b5b1;--r:#37373a;color:var(--i);border-right:1px solid var(--r)}
+h1,h2,h3{font-weight:600;letter-spacing:-.025em}
+h1{font-size:clamp(30px,3.3vw,48px);line-height:1.1;max-width:26ch}
+main>h2,.about h2,.in3d h2{font-size:28px}.lead{font-size:18px;max-width:56ch}
+.about p,.home section>p,.refs{max-width:56ch}dl{max-width:66ch}
+aside .top a{font-size:24px;line-height:1.15;font-weight:600;letter-spacing:-.03em}html:lang(ru) aside .top a,html:lang(hy) aside .top a{font-size:21px}
+aside h2{font-size:14.5px;font-weight:600;letter-spacing:0;margin:22px 0 4px;color:var(--i)}
+aside li a{font-size:15px;border-radius:0;color:var(--m);padding-block:6px}aside li a:hover{background:#1d1d20;color:var(--i)}aside li a[aria-current]{background:var(--i);color:var(--g);font-weight:500}
+aside .made,html:lang(hy) aside .made{font-size:14px;line-height:1.5;font-weight:350}aside .made a{font-weight:600}
+aside details{border-top:1px solid var(--r)}aside summary{font-size:16px;font-weight:600}aside summary span{font-size:14px}
+.langs,.langs a+a{border-color:var(--r)}.langs,.credit .get,button,.act a,.act button,.tip{border-radius:2px}
+.credit{border-bottom:1px solid var(--r)}.credit b{font-size:18px;font-weight:600}.credit .get,button,.act a,.act button{font-weight:500}
+.act a.on{background:var(--i);border-color:var(--i);color:var(--g)}.act a:hover,.credit .get:hover,button:hover{text-decoration:none;background:var(--a);border-color:var(--a);color:var(--g)}
+.tag{font-weight:500;color:var(--m)}dt{font-weight:600}figcaption strong{font-weight:600}
+.facts div{border-top:1px solid var(--r);padding-top:14px}.facts strong{font-size:clamp(34px,3.4vw,50px);font-weight:600;letter-spacing:-.04em;margin-bottom:6px;color:var(--i)}
+.home{container-type:inline-size}
+.home h1{font-size:14.2cqw;line-height:.95;letter-spacing:-.045em;max-width:none;white-space:nowrap;margin-left:-.05em}
+html:lang(ru) .home h1{font-size:11.3cqw;line-height:1.02}html:lang(hy) .home h1{font-size:8.05cqw;line-height:1.15;letter-spacing:-.035em}
+.home h2{font-size:clamp(32px,4.6cqw,60px);line-height:1.04;letter-spacing:-.035em;margin:0 0 18px;max-width:20ch}
+.hero{display:block;min-height:0}.hero .scene{margin-top:-4.5cqw}
+.say{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px 48px;align-items:start;padding-top:20px;border-top:1px solid var(--r)}
+.hero .lead{margin:0 0 20px;font-size:20px;line-height:1.45;max-width:42ch}.hero figcaption{text-align:left;font-size:14.5px;line-height:1.5;color:var(--m);margin:0}.hero figcaption .act{margin-top:12px}.hero figcaption .act button{color:var(--i)}.hero figcaption .act button:hover{color:var(--g)}
+.home section{margin-top:clamp(72px,9cqw,128px)}
+.tiles{gap:32px 20px;margin-top:32px}.tiles a{display:flex;flex-direction:column}.tiles canvas{aspect-ratio:1.5;background:none}.tiles div{padding-top:12px}.tiles b{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}.tiles span{font-size:14.5px;color:color-mix(in srgb,var(--ti) 74%,#0b0b0d);margin-top:4px;text-wrap:pretty}.tiles a:hover b{color:#ffc24d;text-decoration:none}
+.tiles.big a:first-child{grid-area:span 2/span 2}.tiles.big a:first-child canvas{flex:1 1 0;min-height:0;aspect-ratio:auto}.tiles.big a:first-child b{font-size:26px;letter-spacing:-.03em;line-height:1.15}.tiles.big a:first-child span{font-size:16px}
+.adv{display:block;margin-top:36px}.adv>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:4px 40px;padding:18px 0;border-top:1px solid var(--r)}.adv h3{margin:0;font-size:20px;line-height:1.25;letter-spacing:-.02em;color:var(--i)}.adv p{max-width:54ch;font-size:16.5px}
+.home pre{background:none;border:solid var(--r);border-width:1px 0;padding:22px 0;margin-top:0}
+.next3{--g:#f3f2ee;--i:#0b0b0d;--r:#bdbcb8;background:var(--g);color:var(--i)}.next3 .adv h3,.next3 .act a{color:var(--i)}.next3 .act a{border-color:var(--i)}.next3 .act a:hover{color:#0b0b0d}.next3 :focus-visible{outline-color:#0b0b0d}
+@media(max-width:1180px){.hero{min-height:0}.adv{display:block}}
+@media(max-width:860px){aside .top a{font-size:22px}.act a,.act button{padding-block:9px;line-height:1.35}main>h2{font-size:25px}.say,.adv>div{grid-template-columns:minmax(0,1fr)}.tiles,.home .facts{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles.big a:first-child{grid-area:auto/span 2}.tiles.big a:first-child canvas{flex:none;aspect-ratio:1.5}}
+@media(max-width:560px){.tiles{grid-template-columns:minmax(0,1fr)}.tiles.big a:first-child{grid-area:auto}.hero .lead{font-size:18px}}
 </style></head><body data-th="wind">
 <aside id="side"><div class="top"><a id="home" href="#home">Plasma Storms</a><button id="menu" aria-expanded="false" aria-controls="nav">Cases</button></div><p class="made" id="made"></p><div class="langs" id="langs" role="group"></div><nav id="nav" aria-label="Cases"></nav></aside>
 <main id="main"></main>
@@ -298,7 +308,7 @@ const boxText=p=>{const c=[...p.cells].sort((a,b)=>b-a).join('\u00a0×\u00a0');r
 const SC=[];
 const scene=(cells,planes,share)=>{const[L,,S]=[...cells].sort((a,b)=>b-a),h=el('div','scene'),c=el('div','cube'),f=[];h.append(c);let ax=-20,ay=-28,drag=null,free=!calm,t0=0,seen=true;
  for(let i=0;i<6;i++){const e=el('i');c.append(e);f.push(e)}for(const[v]of planes)c.append(v);
- const o={size(){const W=h.clientWidth;if(!W)return;const s=Math.min(W*.8/(L*.9+S*.45),innerHeight*.72/(S*1.55+L*.2)),l=L*s,b=S*s,put=(e,w,g,t)=>{e.style.width=w+'px';e.style.height=g+'px';e.style.transform=`translate(-50%,-50%) ${t}`};
+ const o={size(){const W=h.clientWidth;if(!W)return;const s=Math.min(W*.8/(L*.9+S*.45),innerHeight*(share||.72)/(S*1.55+L*.2)),l=L*s,b=S*s,put=(e,w,g,t)=>{e.style.width=w+'px';e.style.height=g+'px';e.style.transform=`translate(-50%,-50%) ${t}`};
    h.style.height=Math.round(S*s*1.55+L*s*.2)+'px';c.style.width=l+'px';c.style.height=b+'px';put(f[0],l,b,`translateZ(${b/2}px)`);put(f[1],l,b,`translateZ(${-b/2}px)`);put(f[2],l,b,`rotateX(90deg) translateZ(${b/2}px)`);put(f[3],l,b,`rotateX(90deg) translateZ(${-b/2}px)`);put(f[4],b,b,`rotateY(90deg) translateZ(${l/2}px)`);put(f[5],b,b,`rotateY(90deg) translateZ(${-l/2}px)`);
    for(const[v,d]of planes)put(v,l,b,d==='h'?'rotateX(90deg)':'')},
   turn(now){if(!seen&&o.done)return;if(free){t0||=now;ay=-28+20*Math.sin((now-t0)/5200)}const q=ax.toFixed(2)+ay.toFixed(2);if(q!==o.done){o.done=q;c.style.transform=`rotateX(${ax}deg) rotateY(${ay}deg)`}}};
@@ -315,8 +325,8 @@ const home=m=>{const L=lang,id=P0={},items=[],st={k:'home',p:{th:'comet'},f:calm
  const tile=(k,i,t)=>{const p=tp(M.pages[k]),a=el('a','',`<canvas data-th="${p.th}"></canvas><div><b>${p.nav}</b><span>${p.h}</span></div>`);a.href=`#${lang}/${k}`;const c=a.firstChild;c.setAttribute('role','img');c.setAttribute('aria-label',p.nav+', '+T('animated'));items.push({k,p,c,v:p.views[i],F:items.length>2?4:8});return a};
  const tiles=q=>{const t=el('div',q.length>3?'tiles big':'tiles');t.append(...q.map(([k,i])=>tile(k,i)));return t},sec=(c,h)=>{const s=el('section',c,h);r.append(s);return s};
  const he=el('div','hero'),p=tp(M.pages.comet),q=el('canvas'),v=el('canvas');
- he.append(el('div','',`<h1 tabindex="-1">${T('Plasma Storms')}</h1><p class="lead">${link('Clouds explode, jets collide, planets stand up to the solar wind. Everything here is computed with <a>Open-PIC</a>, a free 3D plasma code that you can run yourself.',HOME)}</p><div class="act"><a class="on" href="#${lang}/${M.nav[0][1][0][0]}">${T('Watch the simulations')}</a><a href="${HOME}" target="_blank" rel="noopener">${T('Get Open-PIC')}</a></div>`));
- const fg=el('figure');fg.append(scene(p.cells,[[q,'h'],[v,'v']]),el('figcaption','',`<a href="#${lang}/comet" style="color:inherit">${p.nav}</a>: ${T('upright slice shows plasma density, the lying one magnetic field strength. Drag to turn the box.')} `));const pb=el('button','',T('Pause'));fg.lastChild.append(el('div','act'));fg.lastChild.lastChild.style.cssText='justify-content:center;margin-top:10px';fg.lastChild.lastChild.append(pb);pb.onclick=()=>{st.on=!st.on;pb.textContent=T(st.on?'Pause':'Play')};if(calm)pb.textContent=T('Play');he.append(fg);r.append(he);
+ he.append(el('h1','',T('Plasma Storms')));he.firstChild.tabIndex=-1;const say=el('div','say');say.append(el('div','',`<p class="lead">${link('Clouds explode, jets collide, planets stand up to the solar wind. Everything here is computed with <a>Open-PIC</a>, a free 3D plasma code that you can run yourself.',HOME)}</p><div class="act"><a class="on" href="#${lang}/${M.nav[0][1][0][0]}">${T('Watch the simulations')}</a><a href="${HOME}" target="_blank" rel="noopener">${T('Get Open-PIC')}</a></div>`));
+ const fg=el('figure'),box=scene(p.cells,[[q,'h'],[v,'v']],.6);fg.append(el('figcaption','',`<a href="#${lang}/comet" style="color:inherit">${p.nav}</a>: ${T('upright slice shows plasma density, the lying one magnetic field strength. Drag to turn the box.')} `));const pb=el('button','',T('Pause'));fg.lastChild.append(el('div','act'));fg.lastChild.lastChild.append(pb);pb.onclick=()=>{st.on=!st.on;pb.textContent=T(st.on?'Pause':'Play')};if(calm)pb.textContent=T('Play');say.append(fg);he.append(box,say);r.append(he);
  items.unshift({k:'comet',p,c:q,v:p.views.find(v=>v.g==='q'),F:8,now:1},{k:'comet',p,c:v,v:p.views.find(v=>v.g==='p'),F:8,now:1});
  const w=sec('',`<h2>${T('Watch plasma at work')}</h2><p>${T('Thirteen demonstrations show what happens in space and in the laboratory. Point at a picture on a case page to read values, drag the slider to move through time.')}</p>`);w.append(tiles([['magnetosphere',0],['nozzle',0],['headon',0],['two_species',0],['jet',0],['kh',0]]));
  sec('',`<h2>${T('What is Open-PIC?')}</h2><p>${link('<a>Open-PIC</a> is a program that computes how plasma, a gas of charged particles, moves together with its magnetic field. Its method is called hybrid particle-in-cell: ions are particles, while the much lighter electrons are treated as a fluid.',HOME)}</p><p>${T('This makes it possible to follow a whole planet’s surroundings or an exploding cloud on one computer and still see how separate ions behave. What happens on the tiny scales of electrons is left out.')}</p>${adv(FE)}<pre>${LUA}</pre><p class="src">${T('From the example in the instructions: these lines create an exploding ball of plasma.')}</p>`);
