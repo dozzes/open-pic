@@ -20,7 +20,8 @@
 
    Parameters: h = di, 61 x 41 x 41 cells, 8 particles per cell in the
    background (quiet lattice, d = h/2), 27 per cell in the cloud;
-   the run lasts 3/4 of the time the flow takes to cross the box.
+   the run lasts the time the flow takes to cross the box: the cloud is
+   carried out by t ~ 24/Wci and the flow closes behind it.
 
    Output: x, y, z grid planes through the cloud centre 10 times per run,
    monitor.txt (max|B|/B0, max/min NP, max|UP| against t*Wci).
@@ -76,7 +77,7 @@ local inj = loading.inflow_x{ group = "backgr", dens = n0, d = d_bg, vx = U,
 local R_B = (3.0*nc*4.0/3.0*math.pi*R^3*sp.mi*V*V/(B0*B0))^(1.0/3.0)
 
 local tau   = monitor.time_step{ sp = sp, h = h, V = U + V, B_max = 2.0*B0 }
-local t_end = 0.75*(x2 - x1)/U
+local t_end = (x2 - x1)/U
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

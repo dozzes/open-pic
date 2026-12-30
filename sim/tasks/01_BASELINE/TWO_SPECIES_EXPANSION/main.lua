@@ -23,7 +23,13 @@
 
    Parameters: h = di, 41^3 cells, R = 3 h, 27 particles per cell for each
    cloud species and 8 in the background (quiet lattices, d = h/3, h/2);
-   the run lasts until the cloud front reaches the walls along B.
+   the run lasts one gyration of the carbon ions, 6 pi/Wci.
+
+   The default grid is coarse and quick. For pictures refine it with the
+   environment variables
+      OPIC_CELLS_PER_DI  cells per di (default 1; more switches on
+                         field_substeps, so tau does not shrink with h^2)
+      OPIC_CLOUD_PPC     cloud particles per cell and axis (default 3)
 
    Output: the x, y, z grid planes through the centre 10 times per run,
    monitor.txt, groups.txt (t*Wci; for protons and carbon: rms x, rms z in
@@ -43,15 +49,19 @@ local n0 = 1.0e14
 local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 
-local h = 1.0*sp.di
-local N = 41
+local function env(name, default) return tonumber(os.getenv(name) or default) end
+local cells = env("OPIC_CELLS_PER_DI", 1)
+local ppc   = env("OPIC_CLOUD_PPC", 3)
+
+local h = sp.di/cells
+local N = 40*cells + 1
 pic_grid.step = h
 pic_grid:resize(N, N, N)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
 
 local L  = pic_grid:length_x()
 local cx = 0.5*L
-local R  = 3.0*h
+local R  = 3.0*sp.di
 local V  = 2.0*sp.VA
 local ne_c = 10.0*n0                          -- electron density of the cloud
 local A_C, Z_C = 12.0, 4.0
@@ -66,7 +76,7 @@ local inside = loading.ball(R, cx, cx, cx)
 local vr = loading.radial_velocity(V, R, cx, cx, cx)
 local box = { x1 = cx - R, x2 = cx + R, y1 = cx - R, y2 = cx + R, z1 = cx - R, z2 = cx + R }
 local function cloud(group, dens)
-   return loading.lattice{ group = group, dens = dens, d = h/3, keep = inside, v = vr,
+   return loading.lattice{ group = group, dens = dens, d = h/ppc, keep = inside, v = vr,
                            x1 = box.x1, x2 = box.x2, y1 = box.y1, y2 = box.y2,
                            z1 = box.z1, z2 = box.z2 }
 end
@@ -81,8 +91,12 @@ local M_C  = n_C*vol*A_C*sp.mi
 local R_B  = (3.0*(M_H + M_C)*V*V/(B0*B0))^(1.0/3.0)
 local R_BH = (3.0*M_H*V*V/(B0*B0))^(1.0/3.0)
 
-local tau   = monitor.time_step{ sp = sp, h = h, V = V, B_max = 2.0*B0 }
-local t_end = 0.5*(L - 2*h)/V
+local tau, limits = monitor.time_step{ sp = sp, h = h, V = V, B_max = 2.0*B0 }
+if cells > 1 then                             -- the substeps carry the whistlers
+   tau = 0.5*math.min(limits.cfl, limits.gyro)
+   pic_parameters.field_substeps = 4
+end
+local t_end = 2.0*math.pi*3.0/sp.Wci           -- one gyration of C4+ (A/Z = 3)
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

@@ -50,6 +50,11 @@
    8 particles per cell in the background (quiet lattice, d = h/2), 27 per
    cell in the cloud, cell resistivity alpha = 0.25, field_substeps = 4.
 
+   The default grid is coarse and quick. For pictures refine it with the
+   environment variables
+      OPIC_CELLS_PER_DI  cells per di (default 1)
+      OPIC_CLOUD_PPC     cloud particles per cell and axis (default 3)
+
    Output: series_cavity.csv (t*Wci, R_perp/R_B, R_x/R_B, R_y/R_B,
    R_par/R_B, Bz(centre)/B0, max|B|/B0), the x, y, z grid planes through
    the centre every 2/Wci, verification_result.txt.
@@ -71,8 +76,12 @@ local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 local di = sp.di
 
-local h = 1.0*di
-local N = 42
+local function env(name, default) return tonumber(os.getenv(name) or default) end
+local cells = env("OPIC_CELLS_PER_DI", 1)
+local ppc   = env("OPIC_CLOUD_PPC", 3)
+
+local h = di/cells
+local N = 42*cells
 pic_grid.step = h
 pic_grid:resize(N, N, N)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
@@ -90,7 +99,7 @@ pic_particle_groups:create_group("cloud",  1.0, 1.0, Diagnostics.save_grid_value
 local inside = loading.ball(R0, cx, cx, cx)
 local n_bg = loading.lattice{ group = "backgr", dens = n0, d = h/2,
                               keep = function(x, y, z) return not inside(x, y, z) end }
-local n_cl = loading.lattice{ group = "cloud", dens = nc, d = h/3,
+local n_cl = loading.lattice{ group = "cloud", dens = nc, d = h/ppc,
                               x1 = cx - R0, x2 = cx + R0, y1 = cx - R0, y2 = cx + R0,
                               z1 = cx - R0, z2 = cx + R0, keep = inside,
                               v = loading.radial_velocity(V, R0, cx, cx, cx) }

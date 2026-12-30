@@ -216,6 +216,7 @@ Simulations, in [sim/tasks](sim/tasks):
 | `02_BG_FLOW/ARTIFICIAL_COMET` | a barium cloud ionised in a plasma flow |
 | `03_DIPOLE/FLOW_ON_DIPOLE` | a plasma flow on a planet with a dipole field |
 | `03_DIPOLE/OPEN_MAGNETOSPHERE` | the same dipole in a southward ambient field |
+| `03_DIPOLE/MAGNETOSPHERE_FORMATION` | a wind front with a southward or northward field reaches a dipole at rest |
 | `03_DIPOLE/MOON_IN_WIND` | the wake of an absorbing body without a field of its own |
 | `05_COLLIDING_BEAMS/HEADON` | two dense plasma balls colliding across the field |
 | `06_MAGNETIZED_FLOWS/JET_ACROSS_B` | a dense jet injected across the field |

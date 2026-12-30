@@ -26,8 +26,8 @@
 
    Parameters: h = di, 61 x 41 x 41 cells, release point at x = 0.3 L,
    R_0 = 1 h, V_n = 0.5 VA, tau_i = 3/Wci, N_Ba such that the barium
-   density would be 2 n0 in a ball of radius 4 h; the run lasts 3/4 of the
-   time the flow takes to cross the box.
+   density would be 2 n0 in a ball of radius 4 h; the run lasts 1.5 times
+   the time the flow takes to cross the box.
 
    Output: x, y, z planes through the release point 10 times per run,
    monitor.txt (max|B|/B0, max/min NP, max|UP| vs t*Wci), comet.txt
@@ -77,7 +77,7 @@ local inj = loading.inflow_x{ group = "wind", dens = n0, d = d, vx = U, x_front 
 
 -- Pick-up ions reach 2 U in the box frame.
 local tau   = monitor.time_step{ sp = sp, h = h, V = 2.0*U, B_max = 2.0*B0 }
-local t_end = 0.75*(x2 - x1)/U
+local t_end = 1.5*(x2 - x1)/U
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

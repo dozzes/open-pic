@@ -6,7 +6,8 @@ sim/
   tasks/
     01_BASELINE/         CLOUD_EXPANSION, TWO_SPECIES_EXPANSION
     02_BG_FLOW/          CLOUD_IN_FLOW, ARTIFICIAL_COMET
-    03_DIPOLE/           FLOW_ON_DIPOLE, MOON_IN_WIND, OPEN_MAGNETOSPHERE
+    03_DIPOLE/           FLOW_ON_DIPOLE, MOON_IN_WIND, OPEN_MAGNETOSPHERE,
+                         MAGNETOSPHERE_FORMATION
     04_VERIFICATION/     self-checking tests (CTest label "verification")
     05_COLLIDING_BEAMS/  HEADON
     06_MAGNETIZED_FLOWS/ JET_ACROSS_B, MAGNETIC_NOZZLE
@@ -30,6 +31,7 @@ goes to the current one.
 | 03 FLOW_ON_DIPOLE | super-Alfvénic flow on a planetary dipole: bow shock, magnetopause |
 | 03 MOON_IN_WIND | unmagnetised absorbing body: wake, refilling along B (isothermal electrons) |
 | 03 OPEN_MAGNETOSPHERE | dipole with southward IMF: dayside null, open field lines, cusps |
+| 03 MAGNETOSPHERE_FORMATION | a wind front arrives at a dipole in tenuous plasma: compression, bow shock, tail; `OPIC_IMF=-1` (southward, default) or `+1` |
 | 05 HEADON | two dense plasmoids colliding head-on across B |
 | 06 JET_ACROSS_B | high-beta jet crossing B: polarisation, E x B drift, erosion |
 | 06 MAGNETIC_NOZZLE | plasma leaving a coil field: detachment, thrust efficiency eta |

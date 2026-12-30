@@ -28,8 +28,8 @@
    inflow plane (inflow_x with a disc cross-section).
 
    Parameters: h = di (background), 61 x 31 x 31 cells, n_j = 4 n0,
-   a = 3 h, V = 2 VA; the run lasts the time the jet front would need to
-   cross 0.8 of the box at V.
+   a = 3 h, V = 2 VA; the run lasts 1.6 times the time the jet front
+   would need to cross the box at V.
 
    Output: x, y, z planes through the axis 10 times per run, monitor.txt,
    jet.txt: blocks at 5 times, one row per x bin of 2 h with
@@ -75,7 +75,7 @@ local inj = loading.inflow_x{
 }
 
 local tau   = monitor.time_step{ sp = sp, h = h, V = 1.5*V, B_max = 2.0*B0 }
-local t_end = 0.8*(x2 - x1)/V
+local t_end = 1.6*(x2 - x1)/V
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

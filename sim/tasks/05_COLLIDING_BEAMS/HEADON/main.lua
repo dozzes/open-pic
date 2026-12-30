@@ -7,7 +7,7 @@
    to magnetic pressure ratio 4 pi n m V^2 / B0^2 = 20) is not stopped by the
    field: it polarises and drifts on in E = -V x B/c, pushes the field ahead of
    it and leaves a field-depleted channel behind. The two compressed layers
-   meet at the centre after t ~ 6/Wci; the run lasts twice that, so it shows
+   meet at the centre after t ~ 6/Wci; the run lasts four times that, so it shows
    the compressions merging, the plasmoids interpenetrating (the ions are
    collisionless) and the field relaxing behind them.
 
@@ -70,7 +70,7 @@ local n_r = plasmoid("right", xr, in_right, -V)
 local beta_kin = 4.0*math.pi*nc*sp.mi*V*V/(B0*B0)
 
 local tau   = monitor.time_step{ sp = sp, h = h, V = V, B_max = 2.0*B0 }
-local t_end = 2.0*sep/V                       -- twice the time to reach the centre
+local t_end = 4.0*sep/V                       -- four times the time to reach the centre
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

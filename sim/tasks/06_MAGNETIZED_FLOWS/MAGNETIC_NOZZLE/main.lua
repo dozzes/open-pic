@@ -7,7 +7,8 @@
    (at z_c + a/2). It pushes the field out until its kinetic energy is spent
    (the magnetic stopping radius R_B is about a here); the part moving
    upstream meets the converging, stronger field near the coil and is
-   turned back, and the whole cloud leaves along +z, where the field opens.
+   turned back, and the cloud spreads out along +z, where the field opens
+   (about a fifth of it still slips out upstream through the coil).
    The reaction of the deflected flow on the coil current is the thrust.
    Its efficiency is the momentum the cloud carries along the axis over the
    momentum it started with,
@@ -26,7 +27,13 @@
    Parameters (scales from n0 and B_c): h = di, 41 x 41 x 57 cells,
    a = 8 h, coil plane z_c = 12.5 h; cloud radius 3 h, n = 40 n0, protons,
    expanding self-similarly with the outer speed V = 0.6 VA; the run lasts
-   the time the cloud edge needs to cover 30 h at V.
+   the time the cloud edge needs to cover 60 di at V.
+
+   The default grid is coarse and quick. For pictures refine it with the
+   environment variables
+      OPIC_CELLS_PER_DI  cells per di (default 1; more switches on
+                         field_substeps, so tau does not shrink with h^2)
+      OPIC_CLOUD_PPC     cloud particles per cell and axis (default 3)
 
    Output: x and z planes through the axis and the coil plane 10 times per
    run, monitor.txt, nozzle.txt (t*Wci, active cloud fraction, centroid z
@@ -46,18 +53,22 @@ local n0 = 1.0e14
 local Bc = 100.0                              -- field at the coil centre
 local sp = plasma.species{ dens = n0, B = Bc }
 
-local h = 1.0*sp.di
-local NX, NY, NZ = 41, 41, 57
+local function env(name, default) return tonumber(os.getenv(name) or default) end
+local cells = env("OPIC_CELLS_PER_DI", 1)
+local ppc   = env("OPIC_CLOUD_PPC", 3)
+
+local h = sp.di/cells
+local NX, NY, NZ = 40*cells + 1, 40*cells + 1, 56*cells + 1
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 -- Coil: centre on a grid node in x, y (Bz of the axis lies on z-edges
 -- through it) and half way between nodes in z.
-local a   = 8.0*h
-local r_w = 1.0*h                             -- the field is smoothed within r_w of the loop
-local r_b = 2.0*h                             -- minor radius of the solid ring
-local ic, jc, kc = math.floor(NX/2), math.floor(NY/2), 12
+local a   = 8.0*sp.di
+local r_w = 1.0*sp.di                             -- the field is smoothed within r_w of the loop
+local r_b = 2.0*sp.di                             -- minor radius of the solid ring
+local ic, jc, kc = math.floor(NX/2), math.floor(NY/2), 12*cells
 local cx, cy, cz = ic*h, jc*h, (kc + 0.5)*h
 local Ax, Ay = em_field.coil_potential{ a = a, B_c = Bc, cx = cx, cy = cy, cz = cz, r_wire = r_w }
 local B_max = em_field.from_potential{ Ax = Ax, Ay = Ay }
@@ -91,7 +102,7 @@ end
 end
 
 -- Explosion
-local R0 = 3.0*h
+local R0 = 3.0*sp.di
 local nc = 40.0*n0
 local V  = 0.6*sp.VA
 local ex, ey, ez = cx, cy, cz + 0.5*a
@@ -106,7 +117,7 @@ pic_particle_groups:create_group("backgr", 1.0, 1.0, Diagnostics.save_grid_value
 pic_particle_groups:create_group("cloud",  1.0, 1.0, Diagnostics.save_grid_values)
 local n_bg = loading.lattice{ group = "backgr", dens = n0, d = h/2,
    keep = function(x, y, z) return not inside(x, y, z) and not near_wire(x, y, z) end }
-local n_cl = loading.lattice{ group = "cloud", dens = nc, d = h/3, keep = inside,
+local n_cl = loading.lattice{ group = "cloud", dens = nc, d = h/ppc, keep = inside,
    v = loading.radial_velocity(V, R0, ex, ey, ez),
    x1 = ex - R0, x2 = ex + R0, y1 = ey - R0, y2 = ey + R0, z1 = ez - R0, z2 = ez + R0 }
 
@@ -115,8 +126,12 @@ local B_e = Bc*(1.0 + (0.5)^2)^(-1.5)
 local M   = nc*4.0/3.0*math.pi*R0^3*sp.mi
 local R_B = (3.0*M*V*V/(B_e*B_e))^(1.0/3.0)
 
-local tau   = monitor.time_step{ sp = sp, h = h, V = 1.5*V, B_max = B_max }
-local t_end = 30.0*h/V
+local tau, limits = monitor.time_step{ sp = sp, h = h, V = 1.5*V, B_max = B_max }
+if cells > 1 then                             -- the substeps carry the whistlers
+   tau = 0.8*math.min(limits.cfl, limits.gyro)
+   pic_parameters.field_substeps = 8
+end
+local t_end = 60.0*sp.di/V
 local steps = plasma.steps(t_end/tau)
 
 pic_parameters.tau = tau

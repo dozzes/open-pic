@@ -32,7 +32,7 @@
    in the void.
 
    Parameters: h = di, 61 x 41 x 41 cells, R = 4 h at x = 0.3 L, 8 particles
-   per cell (quiet lattice, d = h/2); the run lasts 1.2 crossings of the box.
+   per cell (quiet lattice, d = h/2); the run lasts 2 crossings of the box.
 
    Output: x, y, z planes through the body centre and an x plane 6 R behind
    it, 10 times per run; monitor.txt; wake.txt: ion density behind the body
@@ -116,7 +116,7 @@ local parts = loading.lattice{ group = "wind", dens = n0, d = d, v = DblVector(U
 local inj = loading.inflow_x{ group = "wind", dens = n0, d = d, vx = U, x_front = x1 + 0.5*d }
 
 local tau   = monitor.time_step{ sp = sp, h = h, V = U, Te = Te }
-local t_end = 1.2*(x2 - x1)/U
+local t_end = 2.0*(x2 - x1)/U
 local steps = plasma.steps(t_end/tau)
 local i_wake = math.min(NX - 3, i_p + math.floor(6.0*R/h))
 
