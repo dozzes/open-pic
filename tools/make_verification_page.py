@@ -1045,6 +1045,7 @@ FLOW = {
     # V_A and the gyroradius at the explosion point, where B = B_c (1 + 0.5^2)^(-3/2)
     "MAGNETIC_NOZZLE": [("Cloud edge", {"u": 0.6 * 1.25 ** 1.5, "rho": 40, **CLOUD})],
     "CLOUD_IN_FLOW": [("Incoming flow", {"u": 2}), ("Cloud edge", {"u": 2, "rho": 5, **CLOUD})],
+    "CLOUD_ALONG_FLOW": [("Incoming flow", {"u": 2, "theta": 0}), ("Cloud edge", {"u": 6, "rho": 4.7, **CLOUD})],
     "ARTIFICIAL_COMET": [("Incoming flow", {"u": 2})],
     "HEADON": [("Each cloud", {"u": 2, "rho": 5})],
     "JET_ACROSS_B": [("Jet", {"u": 2, "rho": 4})],

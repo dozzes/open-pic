@@ -5,7 +5,7 @@ sim/
   lib/      shared Lua modules (put on package.path by each case)
   tasks/
     01_BASELINE/         CLOUD_EXPANSION, TWO_SPECIES_EXPANSION
-    02_BG_FLOW/          CLOUD_IN_FLOW, ARTIFICIAL_COMET
+    02_BG_FLOW/          CLOUD_IN_FLOW, CLOUD_ALONG_FLOW, ARTIFICIAL_COMET
     03_DIPOLE/           FLOW_ON_DIPOLE, MOON_IN_WIND, OPEN_MAGNETOSPHERE,
                          MAGNETOSPHERE_FORMATION
     04_VERIFICATION/     self-checking tests (CTest label "verification")
@@ -27,6 +27,7 @@ goes to the current one.
 | 01 CLOUD_EXPANSION | dense plasma cloud expanding into a magnetised background; diamagnetic cavity |
 | 01 TWO_SPECIES_EXPANSION | H+ / C+ cloud: the species separate across B by their gyroradii |
 | 02 CLOUD_IN_FLOW | cloud expanding into a flowing magnetised background |
+| 02 CLOUD_ALONG_FLOW | cloud exploding in a background that streams along B at 2 VA: vortex electric field around the axis |
 | 02 ARTIFICIAL_COMET | ions born in a flow (photo-ionised barium release): pickup, deflection, tail |
 | 03 FLOW_ON_DIPOLE | super-Alfvénic flow on a planetary dipole: bow shock, magnetopause |
 | 03 MOON_IN_WIND | unmagnetised absorbing body: wake, refilling along B (isothermal electrons) |

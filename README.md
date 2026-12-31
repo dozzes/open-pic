@@ -213,6 +213,7 @@ Simulations, in [sim/tasks](sim/tasks):
 | `01_BASELINE/CLOUD_EXPANSION` | a dense plasma cloud expanding into a magnetised background |
 | `01_BASELINE/TWO_SPECIES_EXPANSION` | the same with a cloud of protons and C4+ ions |
 | `02_BG_FLOW/CLOUD_IN_FLOW` | a cloud expanding into a moving magnetised plasma |
+| `02_BG_FLOW/CLOUD_ALONG_FLOW` | a cloud exploding in a plasma that streams along the magnetic field |
 | `02_BG_FLOW/ARTIFICIAL_COMET` | a barium cloud ionised in a plasma flow |
 | `03_DIPOLE/FLOW_ON_DIPOLE` | a plasma flow on a planet with a dipole field |
 | `03_DIPOLE/OPEN_MAGNETOSPHERE` | the same dipole in a southward ambient field |
