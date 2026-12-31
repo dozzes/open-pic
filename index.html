@@ -445,7 +445,7 @@ void main(){vec2 s=(gl_FragCoord.xy-C)*k;vec3 O=M*vec3(0.,0.,D),d=normalize(M*ve
  const int N=84;float dt=(t1-t0)/float(N),T=1.;vec3 col=vec3(0),L=normalize(vec3(-.8,-.2,.55));
  float t=t0+dt*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
  for(int i=0;i<N;i++,t+=dt){vec3 p=O+d*t;float v=ln(p);if(v<-1.1)continue;
-  float m=smoothstep(-1.1,-.1,v),c=smoothstep(.38,1.15,v),e=m*.0035+c*c*.085;
+  float m=smoothstep(-1.1,-.1,v),c=smoothstep(.38,1.15,v),e=m*.0052+c*c*.085;
   float l=clamp(.72+(v-ln(p+L*2.4))*.55,.3,1.5);
   vec3 g=mix(vec3(.10,.25,.62),mix(vec3(.08,.52,.86),vec3(.74,.97,1.),smoothstep(.45,1.,c)),smoothstep(.0,.35,c));
   float A=1.-exp(-e*dt);col+=T*A*g*l*1.25;T*=1.-A;if(T<.02)break;}
@@ -490,11 +490,13 @@ const mag3d=(btn,clock,ratio=.72)=>{const h=el('div','merge'),q=el('canvas'),v=e
   for(const[i,[c,g]]of A){const e=B.get(i);if(e&&e[0]===c){for(let j=0;j<q1.length;j++)q1[j]=g[j]+(e[1][j]-g[j])*w;line(c,q1,1)}else line(c,g,1-w)}
   for(const[i,[c,g]]of B){const e=A.get(i);if(!e||e[0]!==c)line(c,g,w)}
   const rgb=['255,255,255','255,122,99','150,170,196'],base=[.95,.9,.55];
-  for(const[K,p]of[...pth].sort((a,b)=>a[0].slice(4)-b[0].slice(4)||b[0][0]-a[0][0])){const[c,a,d]=K.split(',').map(Number);x.strokeStyle=`rgba(${rgb[c]},${(base[c]*a/6*(.3+.14*d)).toFixed(3)})`;x.lineWidth=[1.5,1.5,1][c]*Math.max(.8,Math.min(1.3,W/640));x.stroke(p)}
+  for(const[K,p]of[...pth].sort((a,b)=>a[0].slice(4)-b[0].slice(4)||b[0][0]-a[0][0])){const[c,a,d]=K.split(',').map(Number);x.strokeStyle=`rgba(${rgb[c]},${(base[c]*a/6*(.3+.14*d)).toFixed(3)})`;x.lineWidth=[1.25,1.25,.9][c]*Math.max(.8,Math.min(1.3,W/640));x.stroke(p)}
   const E=m.F[i0],G=m.F[i0+1],ar=[];for(const[i,a]of E){const b=G.get(i);if(b)ar.push(a.map((p,j)=>p+(b[j]-p)*w).concat(1));else ar.push([a[0]+a[3]*w*.8,a[1]+a[4]*w*.8,a[2]+a[5]*w*.8,a[3],a[4],a[5],1-w])}
   for(const[i,b]of G)if(!E.has(i)){const s=(1-w)*(m.t[i0+1]-m.t[i0]);ar.push([b[0]-b[3]*s,b[1],b[2],b[3],b[4],b[5],1])}   // comes in through the face
-  for(const a of ar){const X=a[0]-40,Y=a[1]-28,Z=a[2]-28;if(back(X,Y,Z))continue;const l=.85;if(X+a[3]*l<=-38.9)continue;const g=a[3]>0?Math.min(l,(X+39)/a[3]):l,p=at(X-a[3]*g,Y-a[4]*g,Z-a[5]*g),t=at(X+a[3]*l,Y+a[4]*l,Z+a[5]*l),dx=t[0]-p[0],dy=t[1]-p[1],m2=Math.hypot(dx,dy);if(Math.hypot(a[3],a[4],a[5])<.12)continue;
-   const c=m2>.01?dx/m2:1,b=m2>.01?dy/m2:0,hd=Math.min(m2,px*1.5,Math.max(3,m2*.5)),z=.45+.5*Math.max(0,Math.min(1,(p[2]+48)/96));x.globalAlpha=z*a[6];x.strokeStyle=x.fillStyle='#ffc857';x.lineWidth=Math.max(1.2,px*.3);x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(t[0]-c*hd*.7,t[1]-b*hd*.7);x.stroke();x.beginPath();x.moveTo(t[0],t[1]);x.lineTo(t[0]-c*hd-b*hd*.45,t[1]-b*hd+c*hd*.45);x.lineTo(t[0]-c*hd+b*hd*.45,t[1]-b*hd-c*hd*.45);x.fill()}
+  const ap=[];for(const a of ar){const X=a[0]-40,Y=a[1]-28,Z=a[2]-28;if(back(X,Y,Z))continue;const l=.52;if(X+a[3]*l<=-38.9)continue;const g=a[3]>0?Math.min(l,(X+39)/a[3]):l,p=at(X-a[3]*g,Y-a[4]*g,Z-a[5]*g),t=at(X+a[3]*l,Y+a[4]*l,Z+a[5]*l),dx=t[0]-p[0],dy=t[1]-p[1],m2=Math.hypot(dx,dy);if(Math.hypot(a[3],a[4],a[5])<.12)continue;
+   const c=m2>.01?dx/m2:1,b=m2>.01?dy/m2:0,hd=Math.min(m2,px*1.15,Math.max(2.6,m2*.5)),z=Math.round((.3+.65*Math.max(0,Math.min(1,(p[2]+48)/96)))*a[6]*12);if(!z)continue;const[k1,k2]=ap[z]??=[new Path2D(),new Path2D()];
+   k1.moveTo(p[0],p[1]);k1.lineTo(t[0]-c*hd*.7,t[1]-b*hd*.7);k2.moveTo(t[0],t[1]);k2.lineTo(t[0]-c*hd-b*hd*.45,t[1]-b*hd+c*hd*.45);k2.lineTo(t[0]-c*hd+b*hd*.45,t[1]-b*hd-c*hd*.45);k2.closePath()}
+  x.strokeStyle=x.fillStyle='#ffc857';x.lineWidth=Math.max(1,px*.2);ap.forEach((k,z)=>{x.globalAlpha=z/12;x.stroke(k[0]);x.fill(k[1])});
   x.globalAlpha=1;clock.textContent=`t = ${Math.round(T)} / Ω`};
  const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};const sl=timeBar(btn,clock,v=>{f=v;hold=0;on=false;lab()});
  h.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pit];free=false;h.setPointerCapture(e.pointerId)};h.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.007;pit=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.007))}};h.onpointerup=h.onpointercancel=()=>drag=null;
