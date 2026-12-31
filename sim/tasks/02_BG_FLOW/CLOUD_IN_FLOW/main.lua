@@ -18,7 +18,7 @@
    whistlers on the cavity edge, without it the field runs away there
    (|B| ~ 25 B0 at t ~ 7/Wci in CLOUD_EXPANSION).
 
-   Parameters: h = di, 61 x 41 x 41 cells, 8 particles per cell in the
+   Parameters: h = di, 61 x 42 x 42 nodes, 8 particles per cell in the
    background (quiet lattice, d = h/2), 27 per cell in the cloud;
    the run lasts the time the flow takes to cross the box: the cloud is
    carried out by t ~ 24/Wci and the flow closes behind it.
@@ -41,7 +41,7 @@ local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 
 local h = 1.0*sp.di
-local NX, NY, NZ = 61, 41, 41
+local NX, NY, NZ = 61, 42, 42
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 
@@ -49,10 +49,9 @@ local U   = 2.0*sp.VA                        -- background flow
 local E0y = U*B0/plasma.c
 em_field.uniform_field(pic_grid, 0.0, E0y, 0.0, 0.0, 0.0, B0)
 
-local x1, x2 = loading.domain(pic_grid)
-local Ly, Lz = pic_grid:length_y(), pic_grid:length_z()
+local x1, x2, y1, y2, z1, z2 = loading.domain(pic_grid)
 local i_c = math.floor(0.3*NX)
-local cx, cy, cz = (i_c + 0.5)*h, 0.5*Ly, 0.5*Lz   -- cloud centre in the middle of a cell
+local cx, cy, cz = (i_c + 0.5)*h, 0.5*(y1 + y2), 0.5*(z1 + z2)   -- x: middle of a cell; y, z: node N/2, equally far from the side walls
 local R  = 3.0*h
 local V  = 2.0*sp.VA                         -- expansion speed at r = R
 local nc = 5.0*n0

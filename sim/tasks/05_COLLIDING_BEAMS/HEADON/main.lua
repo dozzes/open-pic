@@ -14,7 +14,8 @@
    The two plasmoids are separate groups ("left", "right") and the background
    is a third one ("backgr"), so their densities can be saved separately.
 
-   Parameters: h = di, 57 x 33 x 33 cells, centres at L/2 -+ 12 h; quiet
+   Parameters: h = di, 58 x 34 x 34 nodes, centres 12 h to either side of
+   the middle of the box (a node, equally far from all the walls); quiet
    lattices with d = h/2 (background) and h/3 (plasmoids). Electrons are
    cold; an anomalous resistivity with a cell magnetic Reynolds number of 4
    (plasma.cell_resistivity) damps grid-scale whistlers in the compressed
@@ -38,16 +39,16 @@ local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 
 local h = 1.0*sp.di
-local NX, NY, NZ = 57, 33, 33
+local NX, NY, NZ = 58, 34, 34
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
 
-local Lx, Ly, Lz = pic_grid:length_x(), pic_grid:length_y(), pic_grid:length_z()
-local cy, cz = 0.5*Ly, 0.5*Lz
+local x1, x2, y1, y2, z1, z2 = loading.domain(pic_grid)
+local cx, cy, cz = 0.5*(x1 + x2), 0.5*(y1 + y2), 0.5*(z1 + z2)   -- node N/2, equally far from all the walls
 local R   = 4.0*h
-local sep = 12.0*h                            -- distance of each centre from L/2
-local xl, xr = 0.5*Lx - sep, 0.5*Lx + sep
+local sep = 12.0*h                            -- distance of each centre from the middle of the box
+local xl, xr = cx - sep, cx + sep
 local V   = 2.0*sp.VA
 local nc  = 5.0*n0
 

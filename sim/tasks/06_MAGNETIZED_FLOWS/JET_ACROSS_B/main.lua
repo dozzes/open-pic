@@ -27,7 +27,7 @@
    density floor. The background is loaded at rest; the jet only through the
    inflow plane (inflow_x with a disc cross-section).
 
-   Parameters: h = di (background), 61 x 31 x 31 cells, n_j = 4 n0,
+   Parameters: h = di (background), 61 x 32 x 32 nodes, n_j = 4 n0,
    a = 3 h, V = 2 VA; the run lasts 1.6 times the time the jet front
    would need to cross the box at V.
 
@@ -51,14 +51,13 @@ local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 
 local h = 1.0*sp.di
-local NX, NY, NZ = 61, 31, 31
+local NX, NY, NZ = 61, 32, 32
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
 
-local x1, x2 = loading.domain(pic_grid)
-local Ly, Lz = pic_grid:length_y(), pic_grid:length_z()
-local cy, cz = 0.5*Ly, 0.5*Lz
+local x1, x2, y1, y2, z1, z2 = loading.domain(pic_grid)
+local cy, cz = 0.5*(y1 + y2), 0.5*(z1 + z2)   -- node N/2, equally far from the side walls
 
 local n_j = 4.0*n0
 local a   = 3.0*h
@@ -93,10 +92,10 @@ plasma.set_scales(sp)
 -- ions entering per unit length of the path: n_j * (area on the lattice)
 local area = 0.0
 do
-   local n = math.floor((Ly - 2*h)/d_j + 1e-9)
+   local n = math.floor((y2 - y1)/d_j + 1e-9)
    for j = 0, n - 1 do
       for k = 0, n - 1 do
-         local y, z = h + (j + 0.5)*d_j, h + (k + 0.5)*d_j
+         local y, z = y1 + (j + 0.5)*d_j, z1 + (k + 0.5)*d_j
          if (y - cy)^2 + (z - cz)^2 <= a*a then area = area + d_j*d_j end
       end
    end

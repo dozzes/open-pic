@@ -24,7 +24,7 @@
    Electrons are cold; resistivity as in CLOUD_IN_FLOW; Local_CFL holds the
    density floor in the cavity.
 
-   Parameters: h = di, 61 x 41 x 41 cells, release point at x = 0.3 L,
+   Parameters: h = di, 61 x 42 x 42 nodes, release point at x = 0.3 L,
    R_0 = 1 h, V_n = 0.5 VA, tau_i = 3/Wci, N_Ba such that the barium
    density would be 2 n0 in a ball of radius 4 h; the run lasts 1.5 times
    the time the flow takes to cross the box.
@@ -49,7 +49,7 @@ local B0 = 100.0
 local sp = plasma.species{ dens = n0, B = B0 }
 
 local h = 1.0*sp.di
-local NX, NY, NZ = 61, 41, 41
+local NX, NY, NZ = 61, 42, 42
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 
@@ -57,10 +57,9 @@ local U   = 2.0*sp.VA
 local E0y = U*B0/plasma.c
 em_field.uniform_field(pic_grid, 0.0, E0y, 0.0, 0.0, 0.0, B0)
 
-local x1, x2 = loading.domain(pic_grid)
-local Ly, Lz = pic_grid:length_y(), pic_grid:length_z()
+local x1, x2, y1, y2, z1, z2 = loading.domain(pic_grid)
 local i_c = math.floor(0.3*NX)
-local cx, cy, cz = (i_c + 0.5)*h, 0.5*Ly, 0.5*Lz
+local cx, cy, cz = (i_c + 0.5)*h, 0.5*(y1 + y2), 0.5*(z1 + z2)   -- y, z: node N/2, equally far from the side walls
 
 local A_Ba  = 137.0
 local R0    = 1.0*h
@@ -113,7 +112,7 @@ local function ionise()
       local r2 = x*x + y*y + z*z
       if r2 <= 1.0 then
          local px, py, pz = cx + Rn*x, cy + Rn*y, cz + Rn*z
-         if px > x1 and px < x2 and py > h and py < Ly - h and pz > h and pz < Lz - h then
+         if px > x1 and px < x2 and py > y1 and py < y2 and pz > z1 and pz < z2 then
             pic_particles:add("barium", DblVector(px, py, pz),
                               DblVector(V_n*x, V_n*y, V_n*z), w)
          end

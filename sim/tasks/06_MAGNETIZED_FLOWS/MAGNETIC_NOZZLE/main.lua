@@ -24,7 +24,7 @@
    (n0) fills the box; electrons are cold; resistivity as in CLOUD_EXPANSION;
    Local_CFL holds the density floor in the cavity and near the wire.
 
-   Parameters (scales from n0 and B_c): h = di, 41 x 41 x 57 cells,
+   Parameters (scales from n0 and B_c): h = di, 42 x 42 x 57 nodes,
    a = 8 h, coil plane z_c = 12.5 h; cloud radius 3 h, n = 40 n0, protons,
    expanding self-similarly with the outer speed V = 0.6 VA; the run lasts
    the time the cloud edge needs to cover 60 di at V.
@@ -58,13 +58,13 @@ local cells = env("OPIC_CELLS_PER_DI", 1)
 local ppc   = env("OPIC_CLOUD_PPC", 3)
 
 local h = sp.di/cells
-local NX, NY, NZ = 40*cells + 1, 40*cells + 1, 56*cells + 1
+local NX, NY, NZ = 40*cells + 2, 40*cells + 2, 56*cells + 1
 pic_grid.step = h
 pic_grid:resize(NX, NY, NZ)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
--- Coil: centre on a grid node in x, y (Bz of the axis lies on z-edges
--- through it) and half way between nodes in z.
+-- Coil: centre on node N/2 in x, y, equally far from the side walls (Bz of
+-- the axis lies on z-edges through it), and half way between nodes in z.
 local a   = 8.0*sp.di
 local r_w = 1.0*sp.di                             -- the field is smoothed within r_w of the loop
 local r_b = 2.0*sp.di                             -- minor radius of the solid ring
