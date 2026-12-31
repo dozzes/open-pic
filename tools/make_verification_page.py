@@ -28,6 +28,7 @@ import csv
 import datetime
 import html
 import json
+import math
 import os
 import re
 import subprocess
@@ -1030,6 +1031,90 @@ SIMS = {
 
 SIM_ORDER = list(SIMS)
 
+# Flow parameters of the cases with a flow: columns (name, properties).
+# u: speed / V_A; rho: mass density of the flow / (n0 m_p); theta: angle between the
+# flow and B in degrees (None: every direction); be: electron beta; vi: ion thermal
+# speed per component / V_A; ni: density that goes with vi / n0; az: A/Z of the ions.
+WARM = {"theta": 90, "be": 1.0}
+CLOUD = {"theta": None}
+FLOW = {
+    "CLOUD_EXPANSION": [("Cloud edge", {"u": 2, "rho": 10, **CLOUD})],
+    "TWO_SPECIES_EXPANSION": [("Edge, protons", {"u": 2, "rho": 5, **CLOUD}),
+                              ("Edge, C⁴⁺ ions", {"u": 2, "rho": 15, "az": 3, **CLOUD})],
+    "DIAMAGNETIC_CAVITY_3D": [("Cloud edge", {"u": 0.8, "rho": 40, **CLOUD})],
+    # V_A and the gyroradius at the explosion point, where B = B_c (1 + 0.5^2)^(-3/2)
+    "MAGNETIC_NOZZLE": [("Cloud edge", {"u": 0.6 * 1.25 ** 1.5, "rho": 40, **CLOUD})],
+    "CLOUD_IN_FLOW": [("Incoming flow", {"u": 2}), ("Cloud edge", {"u": 2, "rho": 5, **CLOUD})],
+    "ARTIFICIAL_COMET": [("Incoming flow", {"u": 2})],
+    "HEADON": [("Each cloud", {"u": 2, "rho": 5})],
+    "JET_ACROSS_B": [("Jet", {"u": 2, "rho": 4})],
+    "MAGNETOSPHERE_FORMATION": [("Incoming flow", {"u": 3})],
+    "FLOW_ON_DIPOLE": [("Incoming flow", {"u": 2})],
+    "OPEN_MAGNETOSPHERE": [("Incoming flow", {"u": 2})],
+    "MOON_IN_WIND": [("Incoming flow", {"u": 3, "theta": 45, "be": 0.5})],
+    # shocks: the inflow in the frame of the shock, from the jump conditions
+    "PERPENDICULAR_SHOCK": [("Inflow, shock frame", {"u": 2.008, "vi": 0.1})],
+    "SHOCK_QUASI_PERPENDICULAR": [("Inflow, shock frame", {"u": 5.0085, "theta": 85, "be": 0.2, "vi": 0.1 ** 0.5})],
+    "SHOCK_1D_REFERENCE": [("Inflow, shock frame", {"u": 5.0085, "theta": 85, "be": 0.2, "vi": 0.1 ** 0.5})],
+    "SHOCK_QUASI_PARALLEL": [("Inflow, shock frame", {"u": 4.1753, "theta": 30, "be": 0.5, "vi": 0.5})],
+    "SHOCK_WHISTLER_PRECURSOR": [("Inflow, shock frame", {"u": 1.9236, "theta": 45, "be": 0.1, "vi": 0.05 ** 0.5})],
+    "KELVIN_HELMHOLTZ": [("Each side of the layer", {"u": 0.5, "vi": 0.3, **WARM})],
+    "KELVIN_HELMHOLTZ_HALL": [("Each side of the layer", {"u": 0.5, "vi": 0.3, **WARM})],
+    "KELVIN_HELMHOLTZ_PAIRING": [("Each side of the layer", {"u": 0.5, "vi": 0.3, **WARM})],
+    "ORSZAG_TANG": [("Velocity amplitude at the start", {"u": 0.5, "vi": 0.2, **WARM})],
+    "DECAYING_TURBULENCE": [("Rms speed at the start", {"u": 0.3, "vi": 0.2, **WARM})],
+    "ION_BEAM_INSTABILITY": [("Ion beam", {"u": 10, "rho": 0.015, "theta": 0})],
+    "ION_BEAM_NONRESONANT": [("Ion beam", {"u": 10, "rho": 0.1, "theta": 0, "vi": 0.125 ** 0.5, "ni": 0.9})],
+    "FLOW_ACROSS_B": [("Uniform flow", {"u": 4})],
+}
+FLOW_NOTE = ("V_A, dᵢ, Ω and the pressures are those of the undisturbed plasma with density n₀ and field B₀. "
+             "The sound speed is c_s = [(kT_e + 5/3 kT_i) / m_i]^1/2; the speed of the fast wave is taken in the "
+             "direction of the flow.")
+FLOW_NOTES = {
+    "MAGNETIC_NOZZLE": "B₀ is the field at the point of the explosion, 0.72 of the field at the centre of the coil.",
+    "ARTIFICIAL_COMET": "The barium ions are 137 times heavier than protons: their gyroradius in this flow is 274 dᵢ.",
+    "ION_BEAM_NONRESONANT": "The betas are those of the main plasma, without the beam.",
+}
+
+
+def flow_table(name):
+    """(column heads, [(quantity, values)], notes) for a case with a flow, else None."""
+    if name not in FLOW:
+        return None
+    num = lambda x: f"{x:.2g}" if x < 9.95 else f"{x:.0f}" if x < 99.5 else f"{round(x, -1):.0f}"
+    mach = lambda x: f"{x:.2f}".rstrip("0").rstrip(".") if x < 9.95 else f"{x:.0f}"
+    cols = []
+    for _, q in FLOW[name]:
+        u, rho, th = q["u"], q.get("rho", 1), q.get("theta", 90)
+        be, vi = q.get("be", 0.0), q.get("vi", 0.0)
+        bi = 2 * q.get("ni", 1) * vi ** 2
+        cs2 = be / 2 + 5 / 3 * vi ** 2
+        cos2 = math.cos(math.radians(th or 0)) ** 2
+        vf = math.sqrt(((1 + cs2) + math.sqrt((1 + cs2) ** 2 - 4 * cs2 * cos2)) / 2)
+        cols.append((mach(u), mach(u / vf), mach(u / math.sqrt(cs2)) if cs2 else "cold plasma",
+                     "all directions" if th is None else f"{th}°", f"{num(bi)} / {num(be)}",
+                     num(2 * rho * u * u),
+                     f"{num(u * q.get('az', 1))} dᵢ" if th != 0 else "flow along the field"))
+    heads = ("Alfvén Mach number, M_A = U / V_A", "Fast magnetosonic Mach number, M_f = U / V_f",
+             "Sonic Mach number, M_s = U / c_s", "Angle between the flow and the magnetic field",
+             "Plasma beta, ions / electrons", "Dynamic over magnetic pressure, ρU² / (B₀² / 8π)",
+             "Ion gyroradius at the flow speed, U / Ω")
+    return ([n for n, _ in FLOW[name]], [(h, [c[i] for c in cols]) for i, h in enumerate(heads)],
+            [FLOW_NOTES[name], FLOW_NOTE] if name in FLOW_NOTES else [FLOW_NOTE])
+
+
+def flow_card(name):
+    t = flow_table(name)
+    if not t:
+        return ""
+    cols, rows, notes = t
+    sub = lambda x: re.sub(r"_([A-Za-z])", r"<sub>\1</sub>", html.escape(x)).replace("^1/2", "<sup>1/2</sup>")
+    head = "".join(f'<th class="n">{sub(c)}</th>' for c in cols)
+    body = "".join(f"<tr><td>{sub(h)}</td>" + "".join(f'<td class="n">{sub(v)}</td>' for v in vs) + "</tr>"
+                   for h, vs in rows)
+    return (f'<div class="card flow">\n    <h3>Flow parameters</h3>\n    <div class="scroll"><table class="params">'
+            f'<tr><th></th>{head}</tr>{body}</table></div>\n    <p class="small">{sub(" ".join(notes))}</p>\n  </div>\n  ')
+
 # ---------------------------------------------------------------------------
 
 RE_ABS = re.compile(r"^(ok|FAIL)\s+(.*?)\s+\|(\S+)\| <= (\S+)$")
@@ -1405,6 +1490,9 @@ def collect_sims(sims_root):
             sim["missing"].append(f"no run directory {run_dir}")
             sims.append(sim)
             continue
+        log_file = run_dir / "out.log"
+        if log_file.exists():
+            sim["date"] = f"{datetime.datetime.fromtimestamp(log_file.stat().st_mtime):%Y-%m-%d}"
         for spec in meta["charts"]:
             chart, err = build_sim_chart(spec, run_dir)
             if chart:
@@ -1569,7 +1657,8 @@ def render_sims(sims, charts, planes):
         missing = "".join(f'<p class="missing">{html.escape(m)}</p>' for m in s["missing"])
         log = "".join(f"<li>{html.escape(x)}</li>" for x in s["log"])
         params = "".join(f"<tr><td>{html.escape(k)}</td><td class='n'>{html.escape(v)}</td></tr>" for k, v in s["params"])
-        rt = f'Run time {html.escape(s["run_time"])}.' if s["run_time"] else ""
+        rt = f'Run time {html.escape(s["run_time"])}' if s["run_time"] else ""
+        rt += (f', computed on {s["date"]}.' if s.get("date") else ".") if rt else ""
         body.append(f'''
 <section class="case" id="{s["name"]}">
   <header><h2>{html.escape(s["title"])}</h2>{run_badge(s["finished"], True)}<code>{s["group"]}/{s["name"]}</code></header>
@@ -1577,7 +1666,7 @@ def render_sims(sims, charts, planes):
   {missing}
   {fig}
   <div class="charts">{figs}</div>
-  <div class="card">
+  {flow_card(s["name"])}<div class="card">
     <h3>Run</h3>
     <p class="sub small">{rt}</p>
     {f'<p class="small">Results written to the run log:</p><ul class="info">{log}</ul>' if log else ""}
@@ -1608,7 +1697,7 @@ def render(cases, sims, newest, rev):
   <p class="lead">{html.escape(c["text"])}</p>
   {missing}
   <div class="charts">{"".join(fig)}</div>
-  <div class="card">
+  {flow_card(c["name"])}<div class="card">
     <h3>Checks: {ok} of {len(c["checks"])}</h3>
     <div class="scroll"><table class="checks">
       <thead><tr><th>Check</th><th class="n">Value</th><th class="n">Reference / limit</th><th>Status</th></tr></thead>
@@ -1705,6 +1794,7 @@ nav .badge span { display: none; }
 .missing { color: var(--text-1); border-left: 3px solid var(--critical); padding-left: 10px; }
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 0; min-width: 0; }
+.card.flow { margin-bottom: 16px; }
 .ylab { margin: 2px 0 0; font-size: 13px; }
 .note { font-size: 13px; margin: 8px 0 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 4px; font-size: 13px; color: var(--text-2); }
