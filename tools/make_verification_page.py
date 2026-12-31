@@ -967,6 +967,17 @@ SIMS = {
         ],
         "planes": {"axes": ["y", "z"], "quantities": [BZ, NP, B]},
     },
+    "MAGNETOSPHERE_FORMATION": {
+        "group": "03_DIPOLE", "title": "Magnetosphere formation",
+        "text": "A dipole at rest in a tenuous plasma without an ambient field; the wind enters at 3 VA and its "
+                "front carries the interplanetary field with it. The run shown has the southward field "
+                "(OPIC_IMF = -1, the default). The front reaches the dipole and compresses its dayside, a bow "
+                "shock forms ahead of it and the night side is drawn out into a tail. Bz changes sign at the "
+                "dayside magnetopause, where the two fields are antiparallel, and again in moving patches of "
+                "the tail. The x–z plane contains the wind and the dipole axis.",
+        "charts": [MONITOR[1]],   # the extremes of B and NP are those of the cells at the body
+        "planes": {"axes": ["y"], "quantities": [NP, BZ + (4,), B]},
+    },
     "HEADON": {
         "group": "05_COLLIDING_BEAMS", "title": "Head-on plasmoids",
         "text": "Two dense plasmoids move towards each other at ±2 VA across B through a background at "
@@ -1401,7 +1412,7 @@ def build_planes(spec, run_dir, dt):
         # row-major, top row = largest vertical coordinate
         order = [(ny - 1 - iy[v]) * nx + ix[u] for u, v in zip(geom[hx], geom[vx])]
         quants = []
-        for group, col, label, kind in spec["quantities"]:
+        for group, col, label, kind, *limit in spec["quantities"]:   # limit: largest |value| of the scale
             key = (group, axis, node)
             if key not in files or not all(s in files[key] for s in steps):
                 continue
@@ -1415,6 +1426,8 @@ def build_planes(spec, run_dir, dt):
             sc = scale_for([v for f in frames_raw for v in f], kind)
             if not sc:
                 continue
+            if limit:
+                sc.update(lo=max(sc["lo"], -limit[0]), hi=min(sc["hi"], limit[0]))
             quants.append({"label": label, "kind": kind, **{k: short(v) if k != "log" else v for k, v in sc.items()},
                            "frames": [quantise(f, sc) for f in frames_raw]})
         if not quants:
