@@ -177,6 +177,12 @@ aside .gal{padding-bottom:4px;font-size:16px}aside .gal a{align-items:flex-start
 .anim+div:not(:empty){margin-bottom:32px}
 .mag .merge{background:#050608}.mag .key,.fus .key{display:flex;flex-wrap:wrap;gap:6px 22px;margin:10px 0 0;font-size:14px;color:var(--m)}.fus figcaption .key{grid-column:1/-1;margin:0}.key .ar{width:22px;height:10px;flex:none}.mag .key span,.fus .key span{display:inline-flex;align-items:center;gap:8px;margin:0}
 .stage .mag figcaption{align-items:flex-end;margin-top:12px}.stage .mag .act{display:flex;align-items:center;gap:14px;flex-wrap:nowrap}.mag .clk{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:4.6em;text-align:right}.fus .act{display:flex;align-items:center;gap:14px;margin:0;flex-wrap:nowrap}
+.fus .bar,.mag .bar{position:static;margin:0;flex-wrap:nowrap;background:none}.fus .bar{padding:10px 24px 6px}.fus .bar input,.mag .bar input{min-width:0;flex:1 1 0}.fus .bar .clk,.mag .bar .clk{min-width:6em;text-align:right}.fus figcaption{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){.fus .bar{padding:8px 16px 4px}}
+aside .gal,aside .sect>summary{font-size:17px;letter-spacing:-.01em}aside details:not(.sect):not(.grp)>summary{font-size:15.5px;font-weight:500;padding-block:7px 5px}
+aside .grp>summary{padding-left:calc(var(--x) + 44px);font-size:14px;font-weight:400;color:#c4c3be}aside .grp[open]>summary{font-weight:500}aside .grp[open]:not(:last-child){margin-bottom:12px}
+aside .grp ul{margin:0 0 0 calc(var(--x) + 58px)}aside .grp li a{padding:4px 14px 4px 0;font-size:13px;font-weight:350;color:#96958f}aside .grp li a:hover{color:var(--i)}aside .grp li a[aria-current]{color:var(--i);font-weight:450}
+@media(max-width:860px){aside details:not(.sect):not(.grp)>summary{font-size:16.5px;padding-block:11px}aside .grp>summary{font-size:15.5px}aside .grp li a{padding-block:12px;font-size:14.5px}}
 </style></head><body data-th="wind">
 <aside id="side"><div class="top"><a id="home" href="#home">Open-PIC <span>v1.0</span></a><button id="menu" aria-expanded="false" aria-controls="nav">Menu</button></div><p class="made" id="made"></p><div class="langs" id="langs" role="group"></div><nav id="nav" aria-label="Menu"></nav></aside>
 <main id="main"></main>
@@ -389,6 +395,8 @@ let MD;const mergeData=()=>MD??=(async()=>{const e=$('d-merge3d'),d=e?JSON.parse
   // closed field: negative flux; near the axis the flux goes as r², so compare with r²
   for(let i=0,o=t*nz*nr*4;i<nz*nr;i++,o+=4){const r=(i%nr+.5)/2,w=Math.max(0,Math.min(1,.5-Q[i]/(.09*Math.min(r*r,30))));vol[o]=Math.max(0,Math.min(255,N[i]));vol[o+1]=w*255;vol[o+2]=Math.max(0,Math.min(255,X[i]));vol[o+3]=Math.max(0,Math.min(255,Y[i]))}}
  return{t:d.t,nt,nz,nr,vol,F}})();
+// play button, time slider and clock in one row right below the picture; moving the slider pauses the animation
+const timeBar=(btn,clock,set)=>{const b=btn.parentNode,sl=el('input');Object.assign(sl,{type:'range',min:0,max:1,step:'any',value:0});sl.setAttribute('aria-label',T('Time'));sl.oninput=()=>set(+sl.value);b.className='bar';btn.className='play';b.append(btn,sl,clock);b.closest('figure').prepend(b);return sl};
 const merge3d=(btn,clock)=>{const h=el('div','merge'),q=el('canvas'),v=el('canvas'),x=v.getContext('2d');h.append(q,v);h.tabIndex=0;h.setAttribute('role','img');
  let m,draw,W=0,H=0,yaw=-.5,pit=.3,rol=0,free=true,on=true,drag=null,f=0,hold=0,seen=false,then=0,ts=0,key='',B=new Float32Array(132*38);
  const lev=[-6.2,-3,-.02,3,13,30,56,92],closed=l=>l<=0;
@@ -397,7 +405,7 @@ const merge3d=(btn,clock)=>{const h=el('div','merge'),q=el('canvas'),v=el('canva
   turn(now){const dt=Math.min(.1,(now-then)/1000);then=now;if(!m||!seen&&key||!h.isConnected||document.hidden)return;if(!W)o.size();if(!W)return;
    if(on){if(hold>0){hold-=dt;if(hold<=0&&f>=1)f=0}else{f=Math.min(1,f+dt/16);if(f>=1)hold=2.5}}
    if(free&&on&&!drag){ts+=dt;yaw=-.5+.75*Math.sin(ts/6.5);rol=ts*.16}
-   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),rol.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;paint()}};
+   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),rol.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;sl.value=f;paint()}};
  const paint=()=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),cr=Math.cos(rol),sr=Math.sin(rol),D=190;
   // tube axis z lies along the screen; r = right, u = up, n = to the viewer, in tube coordinates turned by the roll
   const rot=([a,b,c])=>[a*cr+b*sr,-a*sr+b*cr,c],r=rot([-sy,0,cy]),n=rot([cy*cp,sp,sy*cp]),u=rot([-cy*sp,cp,-sy*sp]);
@@ -417,7 +425,7 @@ const merge3d=(btn,clock)=>{const h=el('div','merge'),q=el('canvas'),v=el('canva
   x.strokeStyle='rgba(190,205,225,.2)';x.lineWidth=1;for(const z of[-65,-32.5,0,32.5,65]){x.beginPath();for(let i=0;i<=72;i++){const a=i*Math.PI/36;x[i?'lineTo':'moveTo'](...at(18.8*Math.cos(a),18.8*Math.sin(a),z))}x.stroke()}
   for(const[K,P]of[...pth].sort((a,b)=>+a[0].slice(1)-b[0].slice(1))){const a=+K.slice(1)/6;x.strokeStyle=K[0]==='c'?`rgba(255,226,170,${.1+.62*a})`:`rgba(126,186,255,${.12+.5*a})`;x.lineWidth=K[0]==='c'?1.25:1.1;x.stroke(P)}
   clock.textContent=`t = ${Math.round(m.t[i0]+(m.t[i0+1]-m.t[i0])*w)} / Ω`};
- const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};
+ const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};const sl=timeBar(btn,clock,v=>{f=v;hold=0;on=false;lab()});
  h.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pit];free=false;h.setPointerCapture(e.pointerId)};h.onpointermove=e=>{if(drag){yaw=drag[2]+(e.clientX-drag[0])*.007;pit=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.007))}};h.onpointerup=h.onpointercancel=()=>drag=null;
  h.onkeydown=e=>{const d={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];if(d){e.preventDefault();free=false;yaw+=d[0];pit=Math.max(-1.45,Math.min(1.45,pit+d[1]))}};
  const io=new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;if(seen&&!m)mergeData().then(d=>{m=d;draw=cloud(q,m)}).catch(()=>h.closest('figure').hidden=true)},{rootMargin:'300px'});io.observe(h);SC.push(o);requestAnimationFrame(()=>o.size());return h};
@@ -464,7 +472,7 @@ const mag3d=(btn,clock,ratio=.72)=>{const h=el('div','merge'),q=el('canvas'),v=e
   turn(now){const dt=Math.min(.1,(now-then)/1000);then=now;if(!m||!seen&&key||!h.isConnected||document.hidden)return;if(!W)o.size();if(!W)return;
    if(on){if(hold>0){hold-=dt;if(hold<=0&&f>=1)f=0}else{f=Math.min(1,f+dt/20);if(f>=1)hold=2.5}}
    if(free&&on&&!drag)yaw+=dt*.14;
-   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;paint()}};
+   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;sl.value=f;paint()}};
  const paint=()=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),D=230;
   // x: the solar wind, z: up along the axis of the planet; r = right, u = up, n = to the viewer
   const r=[cy,sy,0],n=[sy*cp,-cy*cp,sp],u=[-sy*sp,cy*sp,cp],px=Math.min(W/98,H/95),k=1/px,T=f*(m.t.at(-1)-m.t[0])+m.t[0];
@@ -488,7 +496,7 @@ const mag3d=(btn,clock,ratio=.72)=>{const h=el('div','merge'),q=el('canvas'),v=e
   for(const a of ar){const X=a[0]-40,Y=a[1]-28,Z=a[2]-28;if(back(X,Y,Z))continue;const l=.85;if(X+a[3]*l<=-38.9)continue;const g=a[3]>0?Math.min(l,(X+39)/a[3]):l,p=at(X-a[3]*g,Y-a[4]*g,Z-a[5]*g),t=at(X+a[3]*l,Y+a[4]*l,Z+a[5]*l),dx=t[0]-p[0],dy=t[1]-p[1],m2=Math.hypot(dx,dy);if(Math.hypot(a[3],a[4],a[5])<.12)continue;
    const c=m2>.01?dx/m2:1,b=m2>.01?dy/m2:0,hd=Math.min(m2,px*1.5,Math.max(3,m2*.5)),z=.45+.5*Math.max(0,Math.min(1,(p[2]+48)/96));x.globalAlpha=z*a[6];x.strokeStyle=x.fillStyle='#ffc857';x.lineWidth=Math.max(1.2,px*.3);x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(t[0]-c*hd*.7,t[1]-b*hd*.7);x.stroke();x.beginPath();x.moveTo(t[0],t[1]);x.lineTo(t[0]-c*hd-b*hd*.45,t[1]-b*hd+c*hd*.45);x.lineTo(t[0]-c*hd+b*hd*.45,t[1]-b*hd-c*hd*.45);x.fill()}
   x.globalAlpha=1;clock.textContent=`t = ${Math.round(T)} / Ω`};
- const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};
+ const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};const sl=timeBar(btn,clock,v=>{f=v;hold=0;on=false;lab()});
  h.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pit];free=false;h.setPointerCapture(e.pointerId)};h.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.007;pit=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.007))}};h.onpointerup=h.onpointercancel=()=>drag=null;
  h.onkeydown=e=>{const d={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];if(d){e.preventDefault();free=false;yaw+=d[0];pit=Math.max(-1.45,Math.min(1.45,pit+d[1]))}};
  const io=new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;if(seen&&!m)magData().then(d=>{m=d;gl=space(q)}).catch(()=>h.closest('figure').hidden=true)},{rootMargin:'300px'});io.observe(h);SC.push(o);requestAnimationFrame(()=>o.size());return h};
@@ -533,7 +541,7 @@ const mc3d=(btn,clock,ratio=.6)=>{const h=el('div','merge'),q=el('canvas'),v=el(
   turn(now){const dt=Math.min(.1,(now-then)/1000);then=now;if(!m||!seen&&key||!h.isConnected||document.hidden)return;if(!W)o.size();if(!W)return;
    if(on){if(hold>0){hold-=dt;if(hold<=0&&f>=1)f=0}else{f=Math.min(1,f+dt/7);if(f>=1)hold=2.5}}
    if(free&&on&&!drag)yaw+=dt*.05;
-   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;paint()}};
+   const K=[W,H,yaw.toFixed(3),pit.toFixed(3),f.toFixed(4)].join();if(K===key)return;key=K;sl.value=f;paint()}};
  const paint=()=>{const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),D=230;
   // x: the field and the flow; r = right, u = up, n = to the viewer
   const r=[cy,sy,0],n=[sy*cp,-cy*cp,sp],u=[-sy*sp,cy*sp,cp],px=Math.min(W/124,H/122),k=1/px,T=f*(m.t.at(-1)-m.t[0])+m.t[0];
@@ -558,7 +566,7 @@ const mc3d=(btn,clock,ratio=.6)=>{const h=el('div','merge'),q=el('canvas'),v=el(
    const l=1.1,X=z(0),Y=z(1),Z=z(2),L=l*(i<m.nb?1.4:.62);if(X+U[0]*L<=-36.9)continue;const g=X<-37?(-37-X)/U[0]:0,p=at(X+U[0]*g,Y+U[1]*g,Z+U[2]*g),t=at(X+U[0]*L,Y+U[1]*L,Z+U[2]*L),dx=t[0]-p[0],dy=t[1]-p[1],m2=Math.hypot(dx,dy),c=m2>.01?dx/m2:1,b2=m2>.01?dy/m2:0,hd=Math.min(m2,px*(i<m.nb?1.7:1.05),Math.max(3,m2*.5));
    x.globalAlpha=al*(.45+.5*Math.max(0,Math.min(1,(p[2]+48)/96)));x.strokeStyle=x.fillStyle=i<m.nb?'#7fc4ff':'#ffc857';x.lineWidth=Math.max(1,px*(i<m.nb?.32:.22));x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(t[0]-c*hd*.7,t[1]-b2*hd*.7);x.stroke();x.beginPath();x.moveTo(t[0],t[1]);x.lineTo(t[0]-c*hd-b2*hd*.45,t[1]-b2*hd+c*hd*.45);x.lineTo(t[0]-c*hd+b2*hd*.45,t[1]-b2*hd-c*hd*.45);x.fill()}
   x.globalAlpha=1;clock.textContent=`t = ${dc(T.toFixed(1))} / Ω`};
- const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};
+ const lab=()=>btn.textContent=T(on?'Pause':'Play');lab();btn.onclick=()=>{on=!on;if(on)free=true;if(on&&f>=1){f=0;hold=0}lab()};const sl=timeBar(btn,clock,v=>{f=v;hold=0;on=false;lab()});
  h.onpointerdown=e=>{drag=[e.clientX,e.clientY,yaw,pit];free=false;h.setPointerCapture(e.pointerId)};h.onpointermove=e=>{if(drag){yaw=drag[2]-(e.clientX-drag[0])*.007;pit=Math.max(-1.45,Math.min(1.45,drag[3]+(e.clientY-drag[1])*.007))}};h.onpointerup=h.onpointercancel=()=>drag=null;
  h.onkeydown=e=>{const d={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]}[e.key];if(d){e.preventDefault();free=false;yaw+=d[0];pit=Math.max(-1.45,Math.min(1.45,pit+d[1]))}};
  const io=new IntersectionObserver(e=>{seen=e.at(-1).isIntersecting;if(seen&&!m)cloudData().then(d=>{m=d;gl=burst(q)}).catch(e=>{console.warn(e);h.closest('figure').hidden=true})},{rootMargin:'300px'});io.observe(h);SC.push(o);requestAnimationFrame(()=>o.size());return h};
@@ -571,7 +579,7 @@ const home=m=>{const L=lang,id=P0={},items=[],st={k:'home',p:{th:'comet'},f:calm
  const he=el('div','hero');
  he.append(el('h1','','Open-PIC <span>v1.0</span>'));he.firstChild.tabIndex=-1;he.append(el('p','what',T('Three-Dimensional Hybrid Particle-in-Cell Code for Collisionless Plasma')),el('p','by',`<b>David Osipyan</b> · ${T('MIT licence · C++, OpenMP, Lua')}`));const say=el('div','say'),go=(k,t)=>`<a href="#${lang}/${k}">${T(t)}</a>`;say.innerHTML=`<div><h2>${T('A hybrid code')}</h2><p>${T('Ions are particles, followed one by one. Electrons are a massless fluid that keeps the plasma quasi-neutral; electron scales are not resolved.')} ${go('method','Model and method')}</p></div><div><h2>${T('Computed in 3D')}</h2><p>${T('Plasma fills a three-dimensional box and moves in every direction. The flat pictures are slices through that box.')}</p></div><div><h2>${T('Free, open and verified')}</h2><p>${T('Runs on Windows and Linux, from a laptop to a cluster node. 32 cases compare it with theory and with separate programs.')} ${go('verification','Verification')}</p><div class="act"><a class="on" href="#${lang}/gallery">${T('Gallery')}</a><a href="${HOME}" target="_blank" rel="noopener">${T('Get Open-PIC')}</a></div></div>`;
  const soon=el('div','soon');soon.innerHTML=`<div><h2>${T('Coming next: Open-PIC 3')}</h2><p>${T('It is being prepared for release. In addition to Open-PIC v1.0 it will offer:')}</p></div><ul>${V3.slice(0,3).map(a=>`<li>${T(a[0])}</li>`).join('')}</ul><div class="act"><a href="#${lang}/open-pic-3">${T('Everything new in Open-PIC 3')}</a></div>`;
- const fg=el('figure','',`<figcaption><span><a href="#${lang}/magnetosphere" style="color:inherit">${T(M.pages.magnetosphere.nav)}</a>. ${T('The solar wind reaches a planet, squeezes its magnetic field and draws it out into a tail. Blue is plasma; the brighter, the denser. Drag to turn the picture.')}</span><div class="act"><span class="clk"></span><button></button></div></figcaption>${magKey()}`),pb=fg.querySelector('button'),box=mag3d(pb,fg.querySelector('.clk'),.74);fg.className='mag';box.setAttribute('aria-label',T(M.pages.magnetosphere.nav)+', '+T('animated'));pb.addEventListener('click',()=>st.on=!st.on);fg.prepend(box);const top=el('div','stage');top.append(fg,say);he.append(top,soon);r.append(he);
+ const fg=el('figure','',`<figcaption><span><a href="#${lang}/magnetosphere" style="color:inherit">${T(M.pages.magnetosphere.nav)}</a>. ${T('The solar wind reaches a planet, squeezes its magnetic field and draws it out into a tail. Blue is plasma; the brighter, the denser. Drag to turn the picture.')}</span><div class="act"><span class="clk"></span><button></button></div></figcaption>${magKey()}`),pb=fg.querySelector('button'),box=mag3d(pb,fg.querySelector('.clk'),.74);fg.className='mag';box.setAttribute('aria-label',T(M.pages.magnetosphere.nav)+', '+T('animated'));pb.addEventListener('click',()=>st.on=pb.textContent===T('Pause'));fg.prepend(box);const top=el('div','stage');top.append(fg,say);he.append(top,soon);r.append(he);
  const w=sec('',`<h2>${T('Gallery “Plasma Storms”')}</h2><p>${T('Thirteen demonstrations show what happens in space and in the laboratory. Point at a picture on a case page to read values, drag the slider to move through time.')}</p>`);w.id='s-gallery';w.append(tiles([['magnetosphere',0],['nozzle',0],['headon',0],['two_species',0],['jet',0],['kh',0]]),el('p','more',`${T('Other demonstrations:')} ${M.nav.filter(g=>g[2]===0).flatMap(g=>g[1]).filter(c=>!items.some(i=>i.k===c[0]&&!i.now)).map(c=>go(...c)).join(' · ')}`),el('p','',`${T('The 32 verification cases are animated too:')} ${go('verification','Verification')}`));
  sec('',`<h2>${T('What is Open-PIC?')}</h2><p>${T('Open-PIC computes how collisionless plasma moves together with its magnetic field, on scales where the motion of separate ions matters. It is meant for problems such as shock waves, magnetic reconnection, instabilities and turbulence, the solar wind around planets and moons, and plasma clouds and jets in laboratory experiments.')}</p><p>${T('The code solves the hybrid model: ions are particles, electrons are a massless fluid whose balance of forces gives the electric field.')}</p>${eqs([0,1,3])}<p>${T('All equations, the numerical scheme and the limits of the model:')} ${go('method','Model and method')}.</p>${adv(FE)}`).id='s-open-pic';
  const c=sec('',`<h2>${T('Verification')}</h2><p>${T('32 cases compare the results of the code with theory, exact solutions, published values and separate programs. The table shows nine of them, from the run of 29 December 2026; all 32 passed.')}</p><p>${T('Frequencies ω and growth rates γ are in units of the ion gyrofrequency Ω.')}</p>${table(X.pick)}<div class="act">${go('verification','Results of all 32 verification cases')}</div>`);c.append(tiles([['orszag_tang',0],['kh_pairing',0],['gem',0]]));
