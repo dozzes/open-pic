@@ -918,6 +918,18 @@ SIMS = {
         "charts": MONITOR,
         "planes": {"axes": ["z", "y"], "quantities": [NP, B, ("cloud", "NP", "Cloud ion density / n0", "seq")]},
     },
+    "CLOUD_ALONG_FLOW": {
+        "group": "02_BG_FLOW", "title": "Cloud in a flow along the field",
+        "text": "A dense cloud expands at 6 VA into a background that streams at 2 VA along B. The undisturbed "
+                "flow carries no electric field, since U × B = 0. The cloud pushes the field lines apart, and "
+                "the changing field induces an electric field that closes on itself round the x axis: in the "
+                "x–z plane its component Ey has opposite signs on the two sides of the axis. Along B nothing "
+                "holds the cloud, and it stretches towards both ends of the box. The rise of max |B| at the very "
+                "end is on the axis, in the upstream part of the cloud, as the cloud reaches the ends of the box.",
+        "charts": MONITOR,
+        "planes": {"axes": ["y", "x"], "quantities": [("all", "Ey", "Vortex electric field Ey / (VA·B0/c)", "div"),
+                                                     NP, B, ("cloud", "NP", "Cloud ion density / n0", "seq")]},
+    },
     "FLOW_ON_DIPOLE": {
         "group": "03_DIPOLE", "title": "Closed mini-magnetosphere",
         "text": "A super-Alfvénic flow (2 VA) with a northward field meets a conducting body with a dipole "
