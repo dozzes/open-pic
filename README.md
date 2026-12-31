@@ -63,8 +63,8 @@ cd run
 
 On Linux the executable is `../build/bin/open-pic`.
 
-This case expands a dense plasma cloud into a magnetised background: 41^3
-cells, about 485,000 particles, 380 steps. It takes about a minute on a desktop
+This case expands a dense plasma cloud into a magnetised background: 42^3
+nodes, about 522,000 particles, 1000 steps. It takes about two minutes on a desktop
 computer and writes about 50 MB. The run is complete when it prints
 `Finished!`.
 
@@ -75,7 +75,7 @@ an error the program waits for a key; set `OPIC_NO_PAUSE=1` for batch runs.
 
 | file | contents |
 |------|----------|
-| `<group>_<axis>_<level>_grd_<step>.dat` | one grid plane, for example `all_z_20_grd_380.dat`: plane 20 along z, step 380 |
+| `<group>_<axis>_<level>_grd_<step>.dat` | one grid plane, for example `all_z_21_grd_1000.dat`: plane 21 along z, step 1000 |
 | `<group>_xyz_grd_<step>.dat` | the whole grid, with `save_whole_grid` |
 | `<group>_parts_<step>.dat` | particles, for groups with `Diagnostics.save_positions` (no header line) |
 | `monitor.txt` | time series of the extreme field, density and velocity values |
@@ -107,14 +107,14 @@ The scales are engine parameters. `plasma.set_scales` sets them to the ion
 inertial length di, the Alfven speed VA, the density n0 and the field B0 of a
 reference plasma, and E to VA B0 / c.
 
-To plot the density in the plane z = 20 at the last step of the first run
+To plot the density in the plane z = 21 at the last step of the first run
 (needs Python with numpy and matplotlib):
 
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
 
-d = np.genfromtxt("all_z_20_grd_380.dat", names=True)
+d = np.genfromtxt("all_z_21_grd_1000.dat", names=True)
 plt.tripcolor(d["X"], d["Y"], d["NP"])
 plt.gca().set_aspect("equal")
 plt.colorbar(label="n / n0")

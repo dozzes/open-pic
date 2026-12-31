@@ -21,7 +21,7 @@
 
    Electrons are cold; resistivity and Local_CFL as in CLOUD_EXPANSION.
 
-   Parameters: h = di, 41^3 cells, R = 3 h, 27 particles per cell for each
+   Parameters: h = di, 42^3 nodes, R = 3 h, 27 particles per cell for each
    cloud species and 8 in the background (quiet lattices, d = h/3, h/2);
    the run lasts one gyration of the carbon ions, 6 pi/Wci.
 
@@ -54,13 +54,13 @@ local cells = env("OPIC_CELLS_PER_DI", 1)
 local ppc   = env("OPIC_CLOUD_PPC", 3)
 
 local h = sp.di/cells
-local N = 40*cells + 1
+local N = 40*cells + 2
 pic_grid.step = h
 pic_grid:resize(N, N, N)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
 
-local L  = pic_grid:length_x()
-local cx = 0.5*L
+local x1, x2 = loading.domain(pic_grid)
+local cx = 0.5*(x1 + x2)                      -- node N/2, equally far from all the walls
 local R  = 3.0*sp.di
 local V  = 2.0*sp.VA
 local ne_c = 10.0*n0                          -- electron density of the cloud

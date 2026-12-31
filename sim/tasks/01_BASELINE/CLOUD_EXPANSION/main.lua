@@ -17,7 +17,7 @@
    whistlers on the cavity edge, without it the field runs away there
    (|B| ~ 25 B0 at t ~ 7/Wci in CLOUD_EXPANSION).
 
-   Parameters: h = di, 41^3 cells, R = 5 h, V = 2 VA, 8 particles per cell
+   Parameters: h = di, 42^3 nodes, R = 5 h, V = 2 VA, 8 particles per cell
    in the background (quiet lattice, d = h/2), 27 per cell in the cloud; the
    run lasts 25/Wci: the cavity opens, stops and closes again.
 
@@ -29,7 +29,7 @@
       OPIC_BOX           inner size of the box in di (default 40)
 
    Output: the x, y, z grid planes through the centre, 10 times per run
-   (<group>_<axis>_<index>_grd_<step>.dat; the index is 20 by default),
+   (<group>_<axis>_<index>_grd_<step>.dat; the index is 21 by default),
    monitor.txt (max|B|/B0, max/min NP, max|UP| against t*Wci).
 ]]
 
@@ -51,13 +51,13 @@ local cells = env("OPIC_CELLS_PER_DI", 1)
 local ppc   = env("OPIC_CLOUD_PPC", 3)
 
 local h = sp.di/cells
-local N = math.floor(env("OPIC_BOX", 40)*cells + 0.5) + 1
+local N = math.floor(env("OPIC_BOX", 40)*cells + 0.5) + 2
 pic_grid.step = h
 pic_grid:resize(N, N, N)
 em_field.uniform_field(pic_grid, 0.0, 0.0, 0.0, 0.0, 0.0, B0)
 
-local L  = pic_grid:length_x()
-local cx = 0.5*L
+local x1, x2 = loading.domain(pic_grid)
+local cx = 0.5*(x1 + x2)                      -- node N/2, equally far from all the walls
 local R  = 5.0*sp.di
 local V  = 2.0*sp.VA
 local nc = 10.0*n0
