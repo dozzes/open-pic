@@ -539,6 +539,48 @@ CASES = {
             },
         ],
     },
+    "TWO_ION_WAVES": {
+        "title": "Parallel waves in a plasma with two kinds of ions",
+        "text": "Cold protons and alpha particles, each with half of the charge, in a uniform field. The "
+                "left-hand wave then has two branches: the lower one ends at the gyrofrequency of the alpha "
+                "particles, the upper one starts at a cut-off between the two gyrofrequencies. The right-hand "
+                "wave has one. Ten eigenmodes run at once, each with its own wavenumber. Checked: the frequency "
+                "of every mode against the dispersion of the scheme, constant amplitudes, and a density equal to "
+                "the sum of the ion densities weighted with the charge.",
+        "charts": [
+            {
+                "title": "Left-hand waves",
+                "ylabel": "ω / Ωci (protons)", "xlabel": "k·di",
+                "series": [
+                    {"file": "dispersion", "x": "k_di", "y": "lower_L", "name": "lower branch, continuum", "slot": 1},
+                    {"file": "dispersion", "x": "k_di", "y": "upper_L", "name": "upper branch, continuum", "slot": 2},
+                    {"file": "measured", "x": "k_di", "y": "w", "name": "measured", "slot": 3, "style": "points", "where": ("polarisation", 1.0)},
+                ],
+                "mode": "nearest",
+                "refs": [{"y": 0.5, "label": "alpha gyrofrequency"}],
+            },
+            {
+                "title": "Right-hand wave",
+                "ylabel": "ω / Ωci (protons)", "xlabel": "k·di",
+                "series": [
+                    {"file": "dispersion", "x": "k_di", "y": "R", "name": "continuum", "slot": 1},
+                    {"file": "measured", "x": "k_di", "y": "w", "name": "measured", "slot": 3, "style": "points", "where": ("polarisation", -1.0)},
+                ],
+                "mode": "nearest",
+                "note": "Short waves are slower on the grid than in the continuum; the checks compare with the dispersion of the scheme.",
+            },
+            {
+                "title": "Amplitude of the shortest wave of each branch",
+                "ylabel": "A(t) / A(0)", "xlabel": "t·Ωci",
+                "series": [
+                    {"file": "amplitude", "x": "t_Wci", "y": "Lo8", "name": "lower L, m = 8", "slot": 1},
+                    {"file": "amplitude", "x": "t_Wci", "y": "Up16", "name": "upper L, m = 16", "slot": 2},
+                    {"file": "amplitude", "x": "t_Wci", "y": "R16", "name": "R, m = 16", "slot": 3},
+                ],
+                "refs": [{"y": 1.05, "label": "tolerance +5 %"}, {"y": 0.95, "label": "tolerance −5 %"}],
+            },
+        ],
+    },
     "CP_ALFVEN_NONLINEAR": {
         "title": "Finite-amplitude circularly polarized Alfvén wave",
         "text": "A circularly polarized wave along B0 is an exact nonlinear solution of the hybrid equations "
@@ -789,6 +831,62 @@ CASES = {
             },
         ],
     },
+    "MIRROR_SYMMETRY": {
+        "title": "Symmetry of an exploding cloud",
+        "text": "A ball of plasma explodes at the centre of a box in a uniform field. The equations keep three "
+                "symmetries of this start: the mirror along B0, the inversion through the centre and the turn by "
+                "90° about B0. The numerical solution must keep them to rounding in the whole box, walls "
+                "included, while the cavity opens and cloud ions leave through the walls. The mirror x → −x "
+                "alone is not a symmetry, because the Hall term follows the sign of B: its difference must be "
+                "large, which shows that the comparison can see one.",
+        "charts": [
+            {
+                "title": "Density difference between mirrored points",
+                "ylabel": "max over the box, / n0", "xlabel": "t·Ωci", "ylog": True,
+                "series": [
+                    {"file": "symmetry", "x": "t_Wci", "y": "mirror_z_n", "name": "mirror z → −z", "slot": 1},
+                    {"file": "symmetry", "x": "t_Wci", "y": "inversion_n", "name": "inversion r → −r", "slot": 2},
+                    {"file": "symmetry", "x": "t_Wci", "y": "turn_n", "name": "turn by 90°", "slot": 3},
+                    {"file": "symmetry", "x": "t_Wci", "y": "mirror_x_n", "name": "x → −x alone (not a symmetry)", "slot": 4},
+                ],
+                "refs": [{"y": 1e-9, "label": "tolerance"}],
+            },
+            {
+                "title": "Weakest field in the cavity",
+                "ylabel": "min Bz / B0", "xlabel": "t·Ωci",
+                "series": [{"file": "symmetry", "x": "t_Wci", "y": "min_Bz", "name": "min Bz", "slot": 1}],
+            },
+        ],
+    },
+    "DIPOLE_IN_FLOW": {
+        "title": "Magnetised body in a flow",
+        "text": "A conducting body with a dipole field stands in a cold super-Alfvénic flow with a northward "
+                "field: the set-up of the magnetosphere simulations at a smaller size. Exact checks: div B = 0, "
+                "the field inside the body never changes, E = 0 on its faces, no ions inside it, the number of "
+                "injected ions, and north–south symmetry. Flow checks: an undisturbed flow behind the entrance, "
+                "compression ahead of the magnetopause, the momentum flux on the line to the sub-solar point, and "
+                "the distance at which Bz reaches twice the dipole field of the pressure balance. Ions turn over "
+                "a length comparable to that distance, so its tolerance is wide.",
+        "charts": [
+            {
+                "title": "Density and field on the line towards the flow",
+                "ylabel": "n / n0, Bz / B0", "xlabel": "distance from the centre of the body / r_s", "ylog": True,
+                "series": [
+                    {"file": "subsolar", "x": "distance_rs", "y": "n", "name": "n", "slot": 1},
+                    {"file": "subsolar", "x": "distance_rs", "y": "Bz", "name": "Bz", "slot": 2},
+                    {"file": "subsolar", "x": "distance_rs", "y": "Bz_no_flow", "name": "Bz without a flow (dipole + B0)", "slot": 2, "style": "dash"},
+                ],
+                "note": "r_s is the stand-off distance of the pressure balance; mean over the last third of the run.",
+            },
+            {
+                "title": "Momentum flux on the same line",
+                "ylabel": "(ρUx² + Bz²/8π) / ρ0·VA²", "xlabel": "distance from the centre of the body / r_s", "ylog": True,
+                "series": [{"file": "subsolar", "x": "distance_rs", "y": "momentum_flux", "name": "momentum flux", "slot": 1}],
+                "refs": [{"y": 4.5, "label": "incoming flow"}],
+                "note": "Inside the magnetopause the curved field of the body carries part of the stress; the check ends there.",
+            },
+        ],
+    },
     "WHISTLER_SUBSTEPS": {
         "title": "Whistler stability limit of the field sub-steps",
         "text": "With n field sub-steps per half step, RK4 amplifies a mode of frequency ω when ωτ/(2n) > 2√2. "
@@ -825,13 +923,14 @@ CASES = {
 
 ORDER = ["UNIFORM_EQUILIBRIUM", "FIELD_LOOP_DIVB", "GYRATION_EXB", "FLOW_ACROSS_B", "RESISTIVE_DECAY",
          "ISOTHERMAL_CURL_FREE", "ION_ACOUSTIC", "ION_LANDAU_DAMPING", "PARALLEL_WAVES", "WAVE_DISPERSION",
-         "GRID_ANISOTROPY", "OBLIQUE_WAVES", "CP_ALFVEN_NONLINEAR", "PARAMETRIC_DECAY",
+         "GRID_ANISOTROPY", "OBLIQUE_WAVES", "TWO_ION_WAVES", "CP_ALFVEN_NONLINEAR", "PARAMETRIC_DECAY",
          "EMIC_INSTABILITY", "FIREHOSE_INSTABILITY", "MIRROR_INSTABILITY", "ION_BEAM_INSTABILITY",
          "ION_BEAM_NONRESONANT",
          "GEM_RECONNECTION", "FORCE_FREE_RECONNECTION",
          "SHOCK_QUASI_PERPENDICULAR", "SHOCK_1D_REFERENCE", "SHOCK_QUASI_PARALLEL",
          "SHOCK_WHISTLER_PRECURSOR",
-         "DIAMAGNETIC_CAVITY_3D", "ORSZAG_TANG", "DECAYING_TURBULENCE", "KELVIN_HELMHOLTZ_HALL",
+         "DIAMAGNETIC_CAVITY_3D", "MIRROR_SYMMETRY", "DIPOLE_IN_FLOW",
+         "ORSZAG_TANG", "DECAYING_TURBULENCE", "KELVIN_HELMHOLTZ_HALL",
          "KELVIN_HELMHOLTZ_PAIRING", "WHISTLER_SUBSTEPS", "LOW_DENSITY_REGION"]
 
 # ---------------------------------------------------------------------------
@@ -1065,6 +1164,8 @@ FLOW = {
     "TWO_SPECIES_EXPANSION": [("Edge, protons", {"u": 2, "rho": 5, **CLOUD}),
                               ("Edge, C⁴⁺ ions", {"u": 2, "rho": 15, "az": 3, **CLOUD})],
     "DIAMAGNETIC_CAVITY_3D": [("Cloud edge", {"u": 0.8, "rho": 40, **CLOUD})],
+    "MIRROR_SYMMETRY": [("Cloud edge", {"u": 2, "rho": 10, **CLOUD})],
+    "DIPOLE_IN_FLOW": [("Incoming flow", {"u": 2})],
     # V_A and the gyroradius at the explosion point, where B = B_c (1 + 0.5^2)^(-3/2)
     "MAGNETIC_NOZZLE": [("Cloud edge", {"u": 0.6 * 1.25 ** 1.5, "rho": 40, **CLOUD})],
     "CLOUD_IN_FLOW": [("Incoming flow", {"u": 2}), ("Cloud edge", {"u": 2, "rho": 5, **CLOUD})],
