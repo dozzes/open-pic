@@ -239,6 +239,7 @@ Each one checks its own result against theory or a reference solution:
 | `PARALLEL_WAVES` | frequencies of waves along the field |
 | `WAVE_DISPERSION` | the same from long to short wavelengths |
 | `OBLIQUE_WAVES` | fast, Alfvén and slow waves at an angle to the field |
+| `TWO_ION_WAVES` | waves along the field in a plasma of protons and alpha particles |
 | `GRID_ANISOTROPY` | waves along the grid diagonal match those along an axis |
 | `CP_ALFVEN_NONLINEAR` | a large-amplitude circularly polarised Alfvén wave |
 | `PARAMETRIC_DECAY` | decay of a large-amplitude Alfvén wave |
@@ -260,6 +261,8 @@ Each one checks its own result against theory or a reference solution:
 | `ORSZAG_TANG` | the Orszag-Tang vortex |
 | `DECAYING_TURBULENCE` | decaying Alfvénic turbulence |
 | `DIAMAGNETIC_CAVITY_3D` | the size of the magnetic cavity made by an expanding cloud |
+| `MIRROR_SYMMETRY` | an expanding cloud keeps its symmetries to rounding |
+| `DIPOLE_IN_FLOW` | a body with a dipole field in a plasma flow |
 | `WHISTLER_SUBSTEPS` | the stability limit of the field substeps |
 | `LOW_DENSITY_REGION` | field solver stability in rarefied plasma |
 

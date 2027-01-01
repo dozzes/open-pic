@@ -59,6 +59,7 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | FIREHOSE_INSTABILITY | growth rate and frequency of the parallel firehose instability (T_par > T_perp) vs linear theory, end state near marginal stability |
 | GRID_ANISOTROPY | L and R waves along the grid diagonal: frequencies vs the same \|k\| along an axis (anisotropy within 3 %), no damping |
 | OBLIQUE_WAVES | oblique fast, Alfvén and slow eigenmodes in a periodic plane: frequencies vs the scheme dispersion and the Hall-MHD continuum, constant amplitudes |
+| TWO_ION_WAVES | cold protons and alpha particles with half of the charge each: frequencies of both L branches and the R branch vs the scheme dispersion, constant amplitudes, charge-weighted density |
 | CP_ALFVEN_NONLINEAR | a circularly polarised wave with dB = B0 (exact nonlinear solution): frequency, amplitude, uniform \|B\| and density, no harmonics, energy |
 | PARAMETRIC_DECAY | decay of a large-amplitude Alfvén pump into an ion acoustic and a backward Alfvén wave: growth rates and frequencies of the density modes vs the dispersion relation (`tools/parametric_decay_theory.py`), pump depletion |
 | MIRROR_INSTABILITY | growth rates of mirror modes at 63° to B0 (beta_par = 5, T_perp/T_par = 1.7; the parallel EMIC mode cannot grow in the box) vs hybrid kinetic linear theory (`tools/mirror_theory.py`; quiet start on a uniform v_par grid, which resolves the transit resonance v_par = 0), non-propagating, dB_par anticorrelated with n, anisotropy falls |
@@ -71,6 +72,8 @@ Verification (04, each prints `VERIFICATION PASSED/FAILED: <name>`):
 | KELVIN_HELMHOLTZ_HALL | linear KH growth vs the compressible linear theory (Wronskian shooting), both signs of B0 . (curl U): the Hall asymmetry |
 | KELVIN_HELMHOLTZ_PAIRING | two vortices merge (subharmonic): the growth of the k/2 mode and the pairing time |
 | DIAMAGNETIC_CAVITY_3D | a dense cloud expanding at 0.8 VA into a magnetised background in 3D: the cavity across B stays within the energy bound (2/3)^(1/3) R_B, stretches along B and closes |
+| MIRROR_SYMMETRY | a cloud exploding across B0 in 3D: mirror z, inversion and the 90° turn about B0 hold to rounding over the whole box, walls included; x -> -x alone does not (Hall term) |
+| DIPOLE_IN_FLOW | a conducting body with a dipole field in a flow at M_A = 2: div B, held field and no ions inside the body, injected ions, north-south symmetry, momentum flux up to the magnetopause, stand-off distance within 40 % of the pressure balance |
 | ORSZAG_TANG | the Orszag-Tang vortex: K and W vs a Hall-MHD reference (`tools/hall_mhd_reference.py --problem ot`), energy budget with Ohmic heat |
 | DECAYING_TURBULENCE | decaying 2.5D Alfvénic turbulence: K, W, the high-k share of the magnetic power and the shell spectrum vs a Hall-MHD reference (`--problem turb`) |
 | WHISTLER_SUBSTEPS | growth of every grid whistler per RK4 sub-step vs n ln\|R(iy)\|^2; the discrete w_max is 4/h^2 (B0 along an axis), not the continuum 12/h^2; `Local_CFL` and the substep rule use 4/h^2 |
